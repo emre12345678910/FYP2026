@@ -974,12 +974,17 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   white-space: nowrap;
   padding: 0 4px;
 }
-/* Fill-type colours. */
-.sch-training { background: var(--blue); }
-.sch-gym { background: var(--green); }
-.sch-match { background: var(--accent); }
-.sch-match .sch-cell-lbl { color: #fff; }
-.sch-rest { background: var(--yellow); }
+/* Label colours — a stable palette picked by hashing each free-text label, so
+   different activities read as different colours while the text itself is
+   whatever the athlete typed. */
+.sch-c1 { background: var(--blue); }
+.sch-c2 { background: var(--green); }
+.sch-c3 { background: var(--accent); }
+.sch-c3 .sch-cell-lbl { color: #fff; }
+.sch-c4 { background: var(--yellow); }
+.sch-c5 { background: #b58cff; }
+.sch-c5 .sch-cell-lbl { color: #0e141b; }
+.sch-c6 { background: #ff9f68; }
 
 /* Week navigation + tools. */
 .sch-nav {
@@ -995,21 +1000,37 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  justify-content: space-between;
   margin: 8px 0;
 }
-.sch-type-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.sch-type-btn {
+.sch-tools-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sch-clear { }
+
+/* Photo-import status / preview panel. */
+.sch-import {
   border: 1px solid var(--line);
   background: var(--panel-2);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: .8rem;
-  cursor: pointer;
+  border-radius: var(--radius, 12px);
+  padding: 12px 14px;
+  margin: 8px 0;
 }
-.sch-type-btn.active { outline: 2px solid var(--text); outline-offset: 1px; }
-.sch-type-btn.sch-training.active { background: var(--blue); color: #0e141b; }
-.sch-type-btn.sch-gym.active { background: var(--green); color: #0e141b; }
-.sch-type-btn.sch-match.active { background: var(--accent); color: #fff; }
-.sch-type-btn.sch-rest.active { background: var(--yellow); color: #0e141b; }
-.sch-clear { margin-left: auto; }
+.sch-import.err { border-color: var(--red); }
+.sch-import.err p { color: var(--red); }
+.sch-import p { margin: 0 0 8px; }
+.sch-import-replace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .85rem;
+  color: var(--muted);
+  margin: 8px 0;
+}
+.sch-import-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--red);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0 4px;
+}

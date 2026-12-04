@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=46';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS, parseScheduleImage, visionImportConfigured } from './api.js?v=47';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -10,6 +10,7 @@ const MENTAL_KEY = 'eastside_fc_mental_v1';
 
 // Re-export sync helpers so controllers can wire up live updates.
 export { pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, CONFIG as API_CONFIG };
+export { parseScheduleImage, visionImportConfigured };
 
 // --- Backend write-through ---------------------------------------------------
 // Every store write goes through localStorage (the synchronous cache the UI
@@ -798,6 +799,36 @@ export function clearScheduleWeek(athleteId, weekKey) {
   const store = getScheduleStore();
   store[`${athleteId}|${weekKey}`] = { slots: {} };
   persist(SCHEDULE_KEY, JSON.stringify(store));
+}
+
+// Bulk-apply a list of blocks to a week in ONE write (used by photo import).
+// Each block: { day, startTime, endTime, label }. Every 30-min slot from
+// startTime (inclusive) to endTime (exclusive) is set to `label`. Slots that
+// fall outside SCHEDULE_SLOTS or carry an unknown day are skipped. Pass
+// replace=true to clear the week first. Returns the number of slots written.
+export function applyScheduleBlocks(athleteId, weekKey, blocks, replace = false) {
+  const store = getScheduleStore();
+  const key = `${athleteId}|${weekKey}`;
+  const rec = (!replace && store[key] && store[key].slots) ? store[key] : { slots: {} };
+  let written = 0;
+  for (const b of (blocks || [])) {
+    if (!b || !b.label || !String(b.label).trim()) continue;
+    const day = String(b.day || '').slice(0, 3);
+    const day3 = SCHEDULE_DAYS.find((d) => d.toLowerCase() === day.toLowerCase());
+    if (!day3) continue;
+    const startIdx = SCHEDULE_SLOTS.indexOf(String(b.startTime));
+    if (startIdx < 0) continue;
+    // endTime exclusive; if missing or invalid, fill just the single start slot.
+    let endIdx = SCHEDULE_SLOTS.indexOf(String(b.endTime));
+    if (endIdx < 0 || endIdx <= startIdx) endIdx = startIdx + 1;
+    for (let i = startIdx; i < endIdx; i++) {
+      rec.slots[`${day3}|${SCHEDULE_SLOTS[i]}`] = { label: String(b.label).trim() };
+      written++;
+    }
+  }
+  store[key] = rec;
+  persist(SCHEDULE_KEY, JSON.stringify(store));
+  return written;
 }
 
 // Deletes an athlete and all of their associated data: check-ins, coach
