@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=41';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=42';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -171,16 +171,34 @@ export function saveCheckin(input, athlete) {
     // Body Mass (single recording, timestamped via `timestamp`/`timestampSgt`)
     body_mass_kg: input.body_mass_kg ?? null,
 
-    // ROM & Pain
+    // ROM & Pain / Injury
     joint_tested: input.joint_tested || null,
     goniometer_degrees: input.goniometer_degrees ?? null,
     rom_percentage,
-    pain_score: input.pain_score ?? null,
-    pain_location: input.pain_location || null,
+    // Pain MONITORING — what the athlete is experiencing right now.
+    //   pain_region : standardized body-map region key (see BODY_REGIONS)
+    //   pain_side   : 'Left' | 'Right' | 'Central' | null
+    //   pain_rest   : pain at rest (0–10)   pain_move : pain on movement (0–10)
+    pain_region: input.pain_region || null,
+    pain_side: input.pain_side || null,
+    pain_rest: input.pain_rest ?? null,
+    pain_move: input.pain_move ?? null,
+    // pain_score kept for backward-compat: the worst of rest/move (or the
+    // explicit score if a caller still passes one).
+    pain_score: input.pain_score ?? (
+      (input.pain_rest != null || input.pain_move != null)
+        ? Math.max(Number(input.pain_rest) || 0, Number(input.pain_move) || 0)
+        : null),
+    pain_location: input.pain_location || (input.pain_region ? regionLabel(input.pain_region, input.pain_side) : null),
     pain_symptoms: input.pain_symptoms || [],
     pain_description: input.pain_description || null,
     pain_actions: input.pain_actions || null,
     pain_period: input.pain_period || null,
+    // Injury MONITORING — context about how/when it happened (not assumed).
+    //   injury_when   : 'During training' | 'After training' | 'Outside training' | 'Unsure'
+    //   injury_status : 'New' | 'Recurring' | 'Ongoing'
+    injury_when: input.injury_when || null,
+    injury_status: input.injury_status || null,
 
     // Load & Intensity (pre/post weigh-in + derived sweat rate live here now)
     srpe: input.srpe ?? null,
@@ -929,7 +947,7 @@ export const SLEEP_TIERS = ['Poor', 'Average', 'Restorative'];
 export const MEAL_WINDOWS = ['Pre-workout', 'Post-workout', 'Main meal'];
 export const MACRO_TAGS = ['High Protein', 'Adequate Carbs', 'Carbs for Recovery', 'Clean/Whole Foods', 'Fast Food'];
 
-// Selectable pain/injury symptoms (checkbox list at the top of the section).
+// Selectable pain/injury symptoms (checkbox list in the pain section).
 export const PAIN_SYMPTOMS = [
   'General dull muscle tightness / stiffness / fatigue',
   'Sharp / sudden pain during movement',
@@ -938,3 +956,59 @@ export const PAIN_SYMPTOMS = [
   'Radiating numbness',
   'Head knock with dizziness / confusion',
 ];
+
+/* ----------------------------- Pain & Injury ----------------------------- */
+// Standardized body-map regions (a pain diagram, front + back). Each region has
+// a view ('front' | 'back'), a display name, and a highlight blob {cx, cy, rx,
+// ry} in the 100×220 silhouette coordinate space used by the body-map SVG.
+// `head: true` marks the most dangerous region (flagged for the coach).
+export const BODY_REGIONS = [
+  { key: 'head',        view: 'front', name: 'Head',             head: true, cx: 50, cy: 18,  rx: 11, ry: 13 },
+  { key: 'neck_front',  view: 'front', name: 'Neck',             cx: 50, cy: 36,  rx: 7,  ry: 6 },
+  { key: 'chest',       view: 'front', name: 'Chest',            cx: 50, cy: 58,  rx: 16, ry: 13 },
+  { key: 'shoulder_l',  view: 'front', name: 'Left shoulder',    side: 'Left',  cx: 30, cy: 46, rx: 8, ry: 8 },
+  { key: 'shoulder_r',  view: 'front', name: 'Right shoulder',   side: 'Right', cx: 70, cy: 46, rx: 8, ry: 8 },
+  { key: 'elbow_l',     view: 'front', name: 'Left elbow',       side: 'Left',  cx: 22, cy: 74, rx: 6, ry: 7 },
+  { key: 'elbow_r',     view: 'front', name: 'Right elbow',      side: 'Right', cx: 78, cy: 74, rx: 6, ry: 7 },
+  { key: 'wrist_l',     view: 'front', name: 'Left wrist/hand',  side: 'Left',  cx: 16, cy: 98, rx: 6, ry: 7 },
+  { key: 'wrist_r',     view: 'front', name: 'Right wrist/hand', side: 'Right', cx: 84, cy: 98, rx: 6, ry: 7 },
+  { key: 'abdomen',     view: 'front', name: 'Abdomen',          cx: 50, cy: 82,  rx: 14, ry: 12 },
+  { key: 'hip_l',       view: 'front', name: 'Left hip/groin',   side: 'Left',  cx: 41, cy: 104, rx: 8, ry: 8 },
+  { key: 'hip_r',       view: 'front', name: 'Right hip/groin',  side: 'Right', cx: 59, cy: 104, rx: 8, ry: 8 },
+  { key: 'knee_l',      view: 'front', name: 'Left knee',        side: 'Left',  cx: 42, cy: 150, rx: 7, ry: 8 },
+  { key: 'knee_r',      view: 'front', name: 'Right knee',       side: 'Right', cx: 58, cy: 150, rx: 7, ry: 8 },
+  { key: 'shin_l',      view: 'front', name: 'Left shin',        side: 'Left',  cx: 42, cy: 178, rx: 6, ry: 12 },
+  { key: 'shin_r',      view: 'front', name: 'Right shin',       side: 'Right', cx: 58, cy: 178, rx: 6, ry: 12 },
+  { key: 'ankle_l',     view: 'front', name: 'Left ankle/foot',  side: 'Left',  cx: 42, cy: 204, rx: 6, ry: 8 },
+  { key: 'ankle_r',     view: 'front', name: 'Right ankle/foot', side: 'Right', cx: 58, cy: 204, rx: 6, ry: 8 },
+  // --- Back view ---
+  { key: 'neck_back',   view: 'back',  name: 'Neck (back)',      head: true, cx: 50, cy: 34,  rx: 9,  ry: 8 },
+  { key: 'upper_back',  view: 'back',  name: 'Upper back',       cx: 50, cy: 54,  rx: 16, ry: 12 },
+  { key: 'lower_back',  view: 'back',  name: 'Lower back',       cx: 50, cy: 86,  rx: 14, ry: 13 },
+  { key: 'glute_l',     view: 'back',  name: 'Left glute',       side: 'Left',  cx: 42, cy: 106, rx: 8, ry: 9 },
+  { key: 'glute_r',     view: 'back',  name: 'Right glute',      side: 'Right', cx: 58, cy: 106, rx: 8, ry: 9 },
+  { key: 'hamstring_l', view: 'back',  name: 'Left hamstring',   side: 'Left',  cx: 42, cy: 132, rx: 7, ry: 12 },
+  { key: 'hamstring_r', view: 'back',  name: 'Right hamstring',  side: 'Right', cx: 58, cy: 132, rx: 7, ry: 12 },
+  { key: 'calf_l',      view: 'back',  name: 'Left calf',        side: 'Left',  cx: 42, cy: 176, rx: 6, ry: 12 },
+  { key: 'calf_r',      view: 'back',  name: 'Right calf',       side: 'Right', cx: 58, cy: 176, rx: 6, ry: 12 },
+  { key: 'achilles_l',  view: 'back',  name: 'Left Achilles',    side: 'Left',  cx: 42, cy: 202, rx: 5, ry: 7 },
+  { key: 'achilles_r',  view: 'back',  name: 'Right Achilles',   side: 'Right', cx: 58, cy: 202, rx: 5, ry: 7 },
+];
+
+export const PAIN_SIDES = ['Left', 'Right', 'Central'];
+export const INJURY_WHEN = ['During training', 'After training', 'Outside training', 'Unsure'];
+export const INJURY_STATUS = ['New', 'Recurring', 'Ongoing'];
+
+export function bodyRegion(key) {
+  return BODY_REGIONS.find((r) => r.key === key) || null;
+}
+export function isHeadRegion(key) {
+  const r = bodyRegion(key);
+  return !!(r && r.head);
+}
+// Human label for a region (+ optional side override), e.g. "Right wrist/hand".
+export function regionLabel(key, side) {
+  const r = bodyRegion(key);
+  if (!r) return key || null;
+  return r.name;
+}

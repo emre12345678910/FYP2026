@@ -819,3 +819,48 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .nutri-day { padding: 2px 0; }
 .nutri-day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .nutri-day-prev { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+
+/* ====================== Pain & Injury — body map ======================= */
+.bodymap { width: 100%; max-width: 230px; height: auto; display: block; margin: 0 auto; }
+.bm-silhouette { fill: var(--panel-2); stroke: var(--muted); stroke-width: 1; }
+.bm-region { fill: rgba(255,255,255,.06); stroke: var(--line); stroke-width: .6; }
+.bm-region.clickable { cursor: pointer; }
+.bm-region.clickable:hover { fill: rgba(78,161,255,.25); stroke: var(--blue); }
+.bm-region.hot { stroke: #ff3b30; stroke-width: 1; }
+.bm-region.sel { stroke: var(--blue); stroke-width: 1.6; fill: rgba(78,161,255,.2); }
+
+.bm-toggle { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.bm-view-btn {
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 16px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.bm-view-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Input-app pain picker layout */
+.pain-injury { gap: 10px; }
+.pain-map-row { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+.pain-map { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pain-fields { display: flex; flex-direction: column; gap: 10px; }
+.injury-status-row .tag { cursor: pointer; }
+@media (max-width: 680px) { .pain-map-row { grid-template-columns: 1fr; } }
+
+/* Coach pain view */
+.pain-box .pain-map-coach { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+.pain-readout { display: flex; flex-direction: column; }
+.region-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.region-chip {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.region-chip:hover { border-color: var(--blue); }
+@media (max-width: 760px) { .pain-box .pain-map-coach { grid-template-columns: 1fr; } }
+
+.pain-head-warning {
+  background: rgba(255,93,108,.14); border: 1px solid var(--red); color: var(--red);
+  border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; font-weight: 600;
+}
+.pain-change { margin: 6px 0 14px; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+.pain-change.green { background: rgba(61,220,132,.12); color: var(--green); }
+.pain-change.yellow { background: rgba(255,204,77,.12); color: var(--yellow); }
+.pain-change.red { background: rgba(255,93,108,.12); color: var(--red); }
