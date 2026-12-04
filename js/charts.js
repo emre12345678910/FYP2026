@@ -435,17 +435,17 @@ export function calorieWeekChart(series) {
 //   opts.heat : { [regionKey]: 0..10 } pain level → red glow intensity.
 //   opts.selected : a region key to outline as "selected" (picker mode).
 //   opts.clickable: if true, each region blob gets data-region for click wiring.
-const BODY_SILHOUETTE = {
-  // A rough front/back body outline (head, torso, arms, legs) as one path.
-  front: 'M50 4 C44 4 40 9 40 16 C40 22 44 27 50 27 C56 27 60 22 60 16 C60 9 56 4 50 4 Z '
-    + 'M43 30 L57 30 L62 34 L72 40 L80 62 L74 66 L66 48 L64 70 L66 100 L58 100 L55 70 '
-    + 'L52 118 L50 160 L47 200 L40 212 L37 210 L41 160 L42 118 L45 70 L42 70 L45 100 '
-    + 'L45 100 L36 100 L34 70 L26 66 L20 62 L28 40 L38 34 Z',
-  back: 'M50 4 C44 4 40 9 40 16 C40 22 44 27 50 27 C56 27 60 22 60 16 C60 9 56 4 50 4 Z '
-    + 'M43 30 L57 30 L62 34 L72 40 L80 62 L74 66 L66 48 L64 70 L66 100 L58 100 L55 70 '
-    + 'L52 118 L50 160 L47 200 L40 212 L37 210 L41 160 L42 118 L45 70 L42 70 L45 100 '
-    + 'L45 100 L36 100 L34 70 L26 66 L20 62 L28 40 L38 34 Z',
-};
+// A simple STICK MAN (head circle + straight-line torso, arms, legs) in the
+// 100×220 coordinate space. Front and back use the same figure.
+function stickMan() {
+  return ''
+    + '<circle cx="50" cy="16" r="11" class="bm-stick"/>'   // head
+    + '<line x1="50" y1="27" x2="50" y2="118" class="bm-stick"/>' // spine/torso
+    + '<line x1="50" y1="46" x2="18" y2="100" class="bm-stick"/>' // left arm
+    + '<line x1="50" y1="46" x2="82" y2="100" class="bm-stick"/>' // right arm
+    + '<line x1="50" y1="118" x2="40" y2="212" class="bm-stick"/>' // left leg
+    + '<line x1="50" y1="118" x2="60" y2="212" class="bm-stick"/>'; // right leg
+}
 
 export function bodyMap(regions, opts = {}) {
   const heat = opts.heat || {};
@@ -460,32 +460,32 @@ export function bodyMap(regions, opts = {}) {
     const opacity = painted ? Math.min(0.85, 0.25 + (lvl / 10) * 0.6) : 0;
     const sel = r.key === selected;
     const cls = `bm-region${painted ? ' hot' : ''}${sel ? ' sel' : ''}${clickable ? ' clickable' : ''}`;
+    const tip = `${r.name}${lvl != null ? ` — pain ${lvl}/10` : ''}`;
     const glow = painted
       ? `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx + 4}" ry="${r.ry + 4}" fill="#ff3b30" opacity="${opacity}"/>`
       : '';
-    return glow + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="${cls}" ${clickable ? `data-region="${r.key}"` : ''}>`
-      + `<title>${r.name}${lvl != null ? ` — pain ${lvl}/10` : ''}</title></ellipse>`;
+    // data-tip drives a fast custom tooltip (wired in the controllers).
+    return glow + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="${cls}" `
+      + `${clickable ? `data-region="${r.key}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}"></ellipse>`;
   }).join('');
 
   return `<svg viewBox="0 0 100 220" class="bodymap" xmlns="http://www.w3.org/2000/svg">
-    <path d="${BODY_SILHOUETTE[view]}" class="bm-silhouette"/>
+    ${stickMan()}
     ${blobs}
   </svg>`;
 }
 
-// Pain trend for ONE region over time (rest vs movement). Shows how long an
-// issue has been going on. series: [{ label, rest, move }] (0–10).
+// Pain trend for ONE region over time. Shows how long an issue has been going
+// on. series: [{ label, pain }] (0–10).
 export function regionPainChart(series) {
-  const data = (series || []).filter((s) => s.rest != null || s.move != null);
+  const data = (series || []).filter((s) => s.pain != null);
   if (!data.length) return emptyChart('No pain history for this area yet');
   const labels = data.map((s) => s.label);
   const min = 0, max = 10;
-  const restPts = data.map((s, i) => ({ x: scaleX(i, data.length), y: scaleY(s.rest ?? 0, min, max) }));
-  const movePts = data.map((s, i) => ({ x: scaleX(i, data.length), y: scaleY(s.move ?? 0, min, max) }));
-  const dots = (pts, cls) => pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3" class="${cls}"/>`).join('');
+  const pts = data.map((s, i) => ({ x: scaleX(i, data.length), y: scaleY(s.pain, min, max) }));
+  const dots = pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3" class="dot-red"/>`).join('');
   return svgWrap(
-    axes(min, max, labels, { yFmt: (v) => v.toFixed(0), title: 'Pain over time — rest (blue) / movement (red), 0–10' }) +
-    `<path d="${path(restPts)}" class="line-blue"/>` + dots(restPts, 'dot-blue') +
-    `<path d="${path(movePts)}" class="line-red"/>` + dots(movePts, 'dot-red')
+    axes(min, max, labels, { yFmt: (v) => v.toFixed(0), title: 'Pain over time at this area (0–10)' }) +
+    `<path d="${path(pts)}" class="line-red"/>` + dots
   );
 }

@@ -821,8 +821,9 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .nutri-day-prev { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
 
 /* ====================== Pain & Injury — body map ======================= */
-.bodymap { width: 100%; max-width: 230px; height: auto; display: block; margin: 0 auto; }
-.bm-silhouette { fill: var(--panel-2); stroke: var(--muted); stroke-width: 1; }
+.bodymap { width: 100%; max-width: 230px; height: auto; display: block; margin: 0 auto; overflow: visible; }
+.bm-stick { fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
+circle.bm-stick { fill: var(--panel-2); }
 .bm-region { fill: rgba(255,255,255,.06); stroke: var(--line); stroke-width: .6; }
 .bm-region.clickable { cursor: pointer; }
 .bm-region.clickable:hover { fill: rgba(78,161,255,.25); stroke: var(--blue); }
@@ -864,3 +865,22 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .pain-change.green { background: rgba(61,220,132,.12); color: var(--green); }
 .pain-change.yellow { background: rgba(255,204,77,.12); color: var(--yellow); }
 .pain-change.red { background: rgba(255,93,108,.12); color: var(--red); }
+
+/* Fast, visible body-map tooltip (instant on hover) */
+.bm-tip {
+  position: fixed; z-index: 200; pointer-events: none;
+  background: #f4f6f8; color: #1a222c; font-size: 14px; font-weight: 600;
+  padding: 6px 12px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  opacity: 0; transform: translateY(2px); transition: opacity .06s;
+}
+.bm-tip.show { opacity: 1; transform: none; }
+
+/* Symptoms presented as a boxed option group */
+.symptom-box {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; margin-top: 4px;
+}
+.symptom-box-title {
+  display: block; font-size: 11px; font-weight: 700; color: var(--accent);
+  text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px;
+}
