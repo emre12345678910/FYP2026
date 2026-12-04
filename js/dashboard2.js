@@ -9,18 +9,19 @@ import {
   hydrationMlForDay, hydrationGoalMl, getHydrationForDay, lastBodyMass,
   calorieTargetInfo, getNutritionToday, nutritionKcalToday, calorieWeekSeries,
   getNutritionForDay, nutritionKcalForDay,
+  BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=41';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=41';
+} from './store.js?v=42';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=42';
 import {
-  srpeChart, painChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
-  calorieWeekChart,
+  srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
+  calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=41';
+} from './charts.js?v=42';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=41';
+} from './psych.js?v=42';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -29,6 +30,8 @@ let state = {
   // Weekly Trends: category (psych | physio) + a per-metric sub-tab for each.
   trendsCat: 'psych', trendsSub: 'all', trendsPhysioSub: 'all',
   selectedAthlete: null, rosterFilter: 'All', selectedMentalLog: null,
+  // Pain view: which body side is shown on the coach body map.
+  painView: 'front',
 };
 
 function athleteById(id) { return getAthletes().find((a) => a.id === id); }
@@ -41,6 +44,24 @@ function syncBadge() {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// A simple read-only modal (click-outside / Esc to close).
+function modal(title, bodyHtml) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal history-modal" role="dialog" aria-label="${esc(title)}">
+      <div class="modal-head"><h2>${title}</h2><button class="modal-close" aria-label="Close">✕</button></div>
+      ${bodyHtml}
+    </div>`;
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('.modal-close').addEventListener('click', close);
+  document.addEventListener('keydown', function onEsc(e) {
+    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onEsc); }
+  });
+  document.body.appendChild(overlay);
 }
 
 const TIER_BY_NAME = {
@@ -105,6 +126,18 @@ function bindShell() {
 
   root.querySelectorAll('[data-sub]').forEach((b) =>
     b.addEventListener('click', () => { state.physioSub = b.dataset.sub; render(); }));
+
+  // Pain body-map: Front/Back toggle + click a region/chip for details.
+  root.querySelectorAll('[data-painview]').forEach((b) =>
+    b.addEventListener('click', () => { state.painView = b.dataset.painview; render(); }));
+  const a = athleteById(state.selectedAthlete);
+  if (a) {
+    const checkins = checkinsForAthlete(a.id);
+    root.querySelectorAll('[data-painregion]').forEach((el) =>
+      el.addEventListener('click', () => openRegionDetail(a, checkins, el.dataset.painregion)));
+    root.querySelectorAll('.bodymap [data-region]').forEach((el) =>
+      el.addEventListener('click', () => openRegionDetail(a, checkins, el.dataset.region)));
+  }
 
   root.querySelectorAll('[data-tsub]').forEach((b) =>
     b.addEventListener('click', () => { state.trendsSub = b.dataset.tsub; render(); }));
@@ -579,80 +612,188 @@ function bodyMassLogTable(checkins) {
   return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Time (SGT)</th><th>Body mass</th><th>Δ vs prev (kg / %)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-// Pain & Symptoms interpretation for the coach.
+/* ======================= Pain & Injury monitoring ======================= */
+// Symptom severity buckets (used only for the training recommendation).
 const EXTREME_SYMPTOMS = ['Sharp / sudden pain during movement', 'Localised joint swelling', 'Head knock with dizziness / confusion'];
 const SLIGHT_SYMPTOMS = ['General dull muscle tightness / stiffness / fatigue', 'Visible instability'];
 
+// All pain reports for an athlete (anything that located or scored pain).
+function painReports(checkins) {
+  return checkins.filter((c) => c.pain_region || c.pain_location || c.pain_rest != null || c.pain_move != null || c.pain_score != null || (c.pain_symptoms && c.pain_symptoms.length));
+}
+// The pain level for a report: the worst of rest/movement, else the legacy score.
+function painLevelOf(c) {
+  if (c.pain_rest != null || c.pain_move != null) return Math.max(c.pain_rest ?? 0, c.pain_move ?? 0);
+  return c.pain_score ?? null;
+}
+
+// Per-region "latest" summary + a heat map { regionKey: level } for the body
+// map. Only the most RECENT report per region counts for the heat.
+function painByRegion(checkins) {
+  const reports = painReports(checkins).filter((c) => c.pain_region);
+  const byRegion = new Map();
+  for (const c of reports) {
+    const prev = byRegion.get(c.pain_region);
+    if (!prev || new Date(c.timestampUtc) > new Date(prev.timestampUtc)) byRegion.set(c.pain_region, c);
+  }
+  const heat = {};
+  for (const [key, c] of byRegion) { const lvl = painLevelOf(c); if (lvl != null) heat[key] = lvl; }
+  return { byRegion, heat };
+}
+
+// Change-over-time for a region: compares the latest level to the previous
+// report, and to ~1 week ago. Returns a plain-language sentence or null.
+function painChangeNote(checkins, regionKey) {
+  const reports = painReports(checkins).filter((c) => c.pain_region === regionKey && painLevelOf(c) != null)
+    .sort((x, y) => new Date(x.timestampUtc) - new Date(y.timestampUtc));
+  if (reports.length < 2) return null;
+  const latest = reports[reports.length - 1];
+  const prev = reports[reports.length - 2];
+  const lvlNow = painLevelOf(latest), lvlPrev = painLevelOf(prev);
+  const diff = lvlNow - lvlPrev;
+  const dir = diff < 0 ? 'decreased' : diff > 0 ? 'increased' : 'stayed the same';
+  const sinceDays = Math.max(1, Math.round((new Date(latest.timestampUtc) - new Date(prev.timestampUtc)) / 86400000));
+  const whenTxt = sinceDays === 1 ? 'since the day before' : `over the past ${sinceDays} days`;
+  const cls = diff < 0 ? 'green' : diff > 0 ? 'red' : 'yellow';
+  const txt = diff === 0
+    ? `Pain has stayed at ${lvlNow}/10 ${whenTxt}.`
+    : `Pain ${dir} from ${lvlPrev} to ${lvlNow} /10 ${whenTxt}.`;
+  return { txt, cls, diff };
+}
+
+// Coach interpretation of the athlete's CURRENT pain/injury picture.
 function painInsight(checkins) {
-  const painLogs = checkins.filter((c) => c.pain_score != null || (c.pain_symptoms && c.pain_symptoms.length) || c.pain_location);
-  if (!painLogs.length) return null;
-  const latest = painLogs[painLogs.length - 1];
+  const reports = painReports(checkins);
+  if (!reports.length) return null;
+  const latest = reports[reports.length - 1];
   const symptoms = latest.pain_symptoms || [];
-  const score = latest.pain_score;
+  const level = painLevelOf(latest);
 
-  // Days injured: count distinct SGT days with a pain report in an ongoing run
-  // ending at the latest report (simple: distinct days across all pain logs).
-  const injuredDays = new Set(painLogs.map((c) => c.sgtDay || sgtDay(c.timestampUtc))).size;
+  // Head-injury flag — the most dangerous. Trips on a head/neck region OR the
+  // head-knock symptom.
+  const headSymptom = symptoms.some((s) => /head knock/i.test(s));
+  const headRegion = reports.some((c) => isHeadRegion(c.pain_region));
+  const headFlag = headSymptom || isHeadRegion(latest.pain_region) || headRegion;
 
-  // Severity recommendation from symptoms.
+  // Distinct SGT days with any pain report (how long it's been monitored).
+  const painDays = new Set(reports.map((c) => c.sgtDay || sgtDay(c.timestampUtc))).size;
+
+  // Training recommendation from symptoms + pain level (NOT an injury claim).
   const hasExtreme = symptoms.some((s) => EXTREME_SYMPTOMS.includes(s));
   const hasSlight = symptoms.some((s) => SLIGHT_SYMPTOMS.includes(s));
   let recommendation, recCls;
-  if (hasExtreme) { recommendation = 'Unable to exercise (extreme injury)'; recCls = 'red'; }
-  else if (hasSlight) { recommendation = 'Light exercise (slight injury)'; recCls = 'yellow'; }
-  else { recommendation = 'No limiting symptoms reported'; recCls = 'green'; }
+  if (headFlag) { recommendation = 'Do not train — assess head/neck first'; recCls = 'red'; }
+  else if (hasExtreme || (level != null && level >= 7)) { recommendation = 'Rest / unable to train'; recCls = 'red'; }
+  else if (hasSlight || (level != null && level >= 4)) { recommendation = 'Modify — light training only'; recCls = 'yellow'; }
+  else { recommendation = 'No limiting symptoms — monitor'; recCls = 'green'; }
 
-  // Pain-level descriptor.
+  // Pain descriptor from the worst of rest/movement.
   let painLabel, painCls;
-  if (score == null) { painLabel = '—'; painCls = ''; }
-  else if (score >= 7) { painLabel = 'Severe pain (sharp pain)'; painCls = 'red'; }
-  else if (score >= 4) { painLabel = 'Moderate pain'; painCls = 'yellow'; }
-  else if (score >= 1) { painLabel = 'Slight pain'; painCls = 'yellow'; }
+  if (level == null) { painLabel = 'No pain rated'; painCls = ''; }
+  else if (level >= 7) { painLabel = 'Severe pain'; painCls = 'red'; }
+  else if (level >= 4) { painLabel = 'Moderate pain'; painCls = 'yellow'; }
+  else if (level >= 1) { painLabel = 'Mild pain'; painCls = 'yellow'; }
   else { painLabel = 'No pain'; painCls = 'green'; }
 
-  // If pain >=7, also flag "(sharp pain)" beside the recommendation.
-  const recSuffix = (score != null && score >= 7) ? ' (sharp pain)' : '';
-
   return {
-    injuredDays, symptoms, score, painLabel, painCls,
-    recommendation: recommendation + recSuffix, recCls,
-    location: latest.pain_location,
+    latest, symptoms, level, painLabel, painCls, recommendation, recCls, headFlag, painDays,
+    regionName: latest.pain_region ? regionLabel(latest.pain_region) : (latest.pain_location || null),
+    rest: latest.pain_rest, move: latest.pain_move,
     at: formatSgt(latest.timestampUtc),
+    change: latest.pain_region ? painChangeNote(checkins, latest.pain_region) : null,
   };
 }
 
-function painInsightBox(checkins) {
+/* ---- Pain & Injury sub-tab (coach) ---- */
+function painPanel(a, checkins) {
   const p = painInsight(checkins);
-  if (!p) return `<section class="insight-box"><h2>🤕 Pain &amp; Symptoms</h2><p class="muted">No pain or symptoms logged yet.</p></section>`;
+  if (!p) return `<section class="insight-box"><h2>🤕 Pain &amp; Injury</h2><p class="muted">No pain or injury reported yet.</p></section>`;
+
+  const { heat, byRegion } = painByRegion(checkins);
+  const view = state.painView;
+  const regions = BODY_REGIONS.filter((r) => r.view === view);
+
+  // Which regions currently hurt (most-recent per region), newest first.
+  const activeRegions = [...byRegion.values()].sort((x, y) => new Date(y.timestampUtc) - new Date(x.timestampUtc));
+
+  const headBanner = p.headFlag
+    ? `<div class="pain-head-warning">⚠️ <strong>Head / neck involvement flagged.</strong> Head injuries are the most dangerous — do not clear for training until a head/neck assessment is done.</div>`
+    : '';
+
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
+  const restMove = (p.rest != null || p.move != null)
+    ? `<span class="muted small">· rest ${p.rest ?? '—'}/10 · movement ${p.move ?? '—'}/10</span>` : '';
+
+  // Clickable region chips below the map.
+  const regionChips = activeRegions.length
+    ? activeRegions.map((c) => {
+        const lvl = painLevelOf(c);
+        const cls = lvl >= 7 ? 'red' : lvl >= 4 ? 'yellow' : 'green';
+        return `<button type="button" class="region-chip" data-painregion="${esc(c.pain_region)}">${esc(regionLabel(c.pain_region))} <span class="tier ${cls}">${lvl}/10</span></button>`;
+      }).join('')
+    : '<span class="muted small">No located pain yet.</span>';
+
   return `
-  <section class="insight-box">
-    <h2>🤕 Pain &amp; Symptoms</h2>
-    ${row('Days injured', `<strong>${p.injuredDays}</strong> day${p.injuredDays === 1 ? '' : 's'} with a logged pain report`)}
-    ${row('Pain level', `<span class="tier ${p.painCls}">${esc(p.painLabel)}</span>${p.score != null ? ` <span class="muted small">· NPRS ${p.score}/10</span>` : ''}${p.location ? ` <span class="muted small">· ${esc(p.location)}</span>` : ''}`)}
-    ${row('Symptoms', p.symptoms.length ? p.symptoms.map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') : '<span class="muted">none reported</span>')}
-    ${row('Recommendation', `<span class="tier ${p.recCls}">${esc(p.recommendation)}</span>`)}
-    <div class="muted small insight-foot">Latest report: ${esc(p.at)}</div>
-  </section>`;
+    ${headBanner}
+    <section class="insight-box pain-box">
+      <h2>🤕 Pain &amp; Injury <span class="muted small">· tap a highlighted area for details</span></h2>
+      <div class="pain-map-coach">
+        <div class="pain-map">
+          <div class="bm-toggle">
+            <button type="button" class="bm-view-btn ${view === 'front' ? 'active' : ''}" data-painview="front">Front</button>
+            <button type="button" class="bm-view-btn ${view === 'back' ? 'active' : ''}" data-painview="back">Back</button>
+          </div>
+          ${bodyMap(regions, { view, heat, clickable: true })}
+          <div class="region-chips">${regionChips}</div>
+        </div>
+        <div class="pain-readout">
+          ${row('Current pain', `<span class="tier ${p.painCls}">${esc(p.painLabel)}</span> ${restMove}${p.regionName ? `<div class="muted small">Area: ${esc(p.regionName)}</div>` : ''}`)}
+          ${row('Recommendation', `<span class="tier ${p.recCls}">${esc(p.recommendation)}</span>`)}
+          ${row('Symptoms', p.symptoms.length ? p.symptoms.map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') : '<span class="muted">none reported</span>')}
+          ${p.change ? row('Trend', `<span class="tier ${p.change.cls}">${esc(p.change.txt)}</span>`) : ''}
+          ${row('Monitoring', `<strong>${p.painDays}</strong> day${p.painDays === 1 ? '' : 's'} with a pain report`)}
+          <div class="muted small insight-foot">Latest report: ${esc(p.at)}</div>
+        </div>
+      </div>
+    </section>`;
 }
 
-/* ---- Pain & Symptoms sub-tab ---- */
-function painPanel(a, checkins) {
-  const days = groupByDay(checkins);
-  const painSeries = days.map((d) => ({ label: d.label, pain: avg(d.items, (c) => c.pain_score) })).filter((d) => d.pain != null);
-  const painLogs = checkins.filter((c) => c.pain_score != null || (c.pain_symptoms && c.pain_symptoms.length) || c.pain_location).slice().reverse();
-  const logTable = painLogs.length ? `
-    <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Pain</th><th>Location</th><th>Period</th><th>Symptoms</th><th>Actions</th></tr></thead>
-      <tbody>${painLogs.map((c) => `<tr>
-        <td>${esc(formatSgt(c.timestampUtc))}</td>
-        <td class="${c.pain_score != null && c.pain_score >= 6 ? 'cell-red' : ''}">${c.pain_score ?? '—'}</td>
-        <td>${esc(c.pain_location || '—')}</td><td>${esc(c.pain_period || '—')}</td>
-        <td>${(c.pain_symptoms || []).map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') || '—'}</td>
-        <td>${esc(c.pain_actions || '—')}</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="muted">No pain or symptoms logged yet.</p>';
-  return `
-    ${painInsightBox(checkins)}
-    ${aspectSection('🤕 Pain trend (NPRS per day)', painChart(painSeries), logTable)}`;
+// Region detail modal (coach): injury questionnaire answers + a pain-over-time
+// chart for THIS body region. Opened by clicking a highlighted area/chip.
+function openRegionDetail(a, checkins, regionKey) {
+  const region = bodyRegion(regionKey);
+  const reports = painReports(checkins).filter((c) => c.pain_region === regionKey)
+    .sort((x, y) => new Date(x.timestampUtc) - new Date(y.timestampUtc));
+  if (!reports.length) return;
+  const latest = reports[reports.length - 1];
+  const series = reports.map((c) => ({ label: sgtDay(c.timestampUtc).slice(5), rest: c.pain_rest, move: c.pain_move }));
+  const firstDay = sgtDay(reports[0].timestampUtc);
+  const change = painChangeNote(checkins, regionKey);
+  const head = isHeadRegion(regionKey);
+
+  const logRows = reports.slice().reverse().map((c) => `<tr>
+    <td>${esc(formatSgt(c.timestampUtc))}</td>
+    <td class="${(c.pain_rest ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_rest ?? '—'}</td>
+    <td class="${(c.pain_move ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_move ?? '—'}</td>
+    <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : '—'}</td>
+    <td>${esc(c.injury_when || '—')}</td>
+    <td>${esc(c.pain_description || '—')}</td></tr>`).join('');
+
+  const body = `
+    ${head ? `<div class="pain-head-warning">⚠️ Head / neck region — treat as high priority.</div>` : ''}
+    <div class="hist-summary">
+      <div class="hist-stat"><span class="hist-stat-k">Reports</span><span class="hist-stat-v">${reports.length}</span></div>
+      <div class="hist-stat"><span class="hist-stat-k">First reported</span><span class="hist-stat-v">${esc(firstDay)}</span></div>
+      <div class="hist-stat"><span class="hist-stat-k">Latest rest / move</span><span class="hist-stat-v accent">${latest.pain_rest ?? '—'} / ${latest.pain_move ?? '—'}</span></div>
+      <div class="hist-stat"><span class="hist-stat-k">Status</span><span class="hist-stat-v">${esc(latest.injury_status || '—')}</span></div>
+    </div>
+    ${change ? `<p class="pain-change ${change.cls}">${esc(change.txt)}</p>` : ''}
+    <h3 class="hist-h3">How long it's been going on</h3>
+    <div class="hist-chart">${regionPainChart(series)}</div>
+    <h3 class="hist-h3">Injury questionnaire (athlete-reported)</h3>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Rest</th><th>Move</th><th>Status</th><th>When</th><th>How it happened / remarks</th></tr></thead><tbody>${logRows}</tbody></table></div>`;
+
+  modal(`${region ? esc(region.name) : 'Area'} — pain &amp; injury`, body);
 }
 
 // AI-style interpretation of how hard the most recent training was for the athlete.

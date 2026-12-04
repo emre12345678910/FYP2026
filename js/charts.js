@@ -425,3 +425,67 @@ export function calorieWeekChart(series) {
     `<path d="${path(tPts)}" class="line-blue dashed"/>` + tDots
   );
 }
+
+
+/* ===================== Body map (pain diagram) ========================= */
+// A simple front/back human silhouette in a 100×220 viewBox. Regions are
+// highlighted/clickable. Used by both the athlete picker and the coach view.
+//
+//   regions   : BODY_REGIONS entries to draw (filtered to this view).
+//   opts.heat : { [regionKey]: 0..10 } pain level → red glow intensity.
+//   opts.selected : a region key to outline as "selected" (picker mode).
+//   opts.clickable: if true, each region blob gets data-region for click wiring.
+const BODY_SILHOUETTE = {
+  // A rough front/back body outline (head, torso, arms, legs) as one path.
+  front: 'M50 4 C44 4 40 9 40 16 C40 22 44 27 50 27 C56 27 60 22 60 16 C60 9 56 4 50 4 Z '
+    + 'M43 30 L57 30 L62 34 L72 40 L80 62 L74 66 L66 48 L64 70 L66 100 L58 100 L55 70 '
+    + 'L52 118 L50 160 L47 200 L40 212 L37 210 L41 160 L42 118 L45 70 L42 70 L45 100 '
+    + 'L45 100 L36 100 L34 70 L26 66 L20 62 L28 40 L38 34 Z',
+  back: 'M50 4 C44 4 40 9 40 16 C40 22 44 27 50 27 C56 27 60 22 60 16 C60 9 56 4 50 4 Z '
+    + 'M43 30 L57 30 L62 34 L72 40 L80 62 L74 66 L66 48 L64 70 L66 100 L58 100 L55 70 '
+    + 'L52 118 L50 160 L47 200 L40 212 L37 210 L41 160 L42 118 L45 70 L42 70 L45 100 '
+    + 'L45 100 L36 100 L34 70 L26 66 L20 62 L28 40 L38 34 Z',
+};
+
+export function bodyMap(regions, opts = {}) {
+  const heat = opts.heat || {};
+  const selected = opts.selected || null;
+  const clickable = !!opts.clickable;
+  const view = opts.view || 'front';
+
+  // Red glow for a pain level 0..10.
+  const blobs = regions.map((r) => {
+    const lvl = heat[r.key];
+    const painted = lvl != null && lvl > 0;
+    const opacity = painted ? Math.min(0.85, 0.25 + (lvl / 10) * 0.6) : 0;
+    const sel = r.key === selected;
+    const cls = `bm-region${painted ? ' hot' : ''}${sel ? ' sel' : ''}${clickable ? ' clickable' : ''}`;
+    const glow = painted
+      ? `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx + 4}" ry="${r.ry + 4}" fill="#ff3b30" opacity="${opacity}"/>`
+      : '';
+    return glow + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="${cls}" ${clickable ? `data-region="${r.key}"` : ''}>`
+      + `<title>${r.name}${lvl != null ? ` — pain ${lvl}/10` : ''}</title></ellipse>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 100 220" class="bodymap" xmlns="http://www.w3.org/2000/svg">
+    <path d="${BODY_SILHOUETTE[view]}" class="bm-silhouette"/>
+    ${blobs}
+  </svg>`;
+}
+
+// Pain trend for ONE region over time (rest vs movement). Shows how long an
+// issue has been going on. series: [{ label, rest, move }] (0–10).
+export function regionPainChart(series) {
+  const data = (series || []).filter((s) => s.rest != null || s.move != null);
+  if (!data.length) return emptyChart('No pain history for this area yet');
+  const labels = data.map((s) => s.label);
+  const min = 0, max = 10;
+  const restPts = data.map((s, i) => ({ x: scaleX(i, data.length), y: scaleY(s.rest ?? 0, min, max) }));
+  const movePts = data.map((s, i) => ({ x: scaleX(i, data.length), y: scaleY(s.move ?? 0, min, max) }));
+  const dots = (pts, cls) => pts.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3" class="${cls}"/>`).join('');
+  return svgWrap(
+    axes(min, max, labels, { yFmt: (v) => v.toFixed(0), title: 'Pain over time — rest (blue) / movement (red), 0–10' }) +
+    `<path d="${path(restPts)}" class="line-blue"/>` + dots(restPts, 'dot-blue') +
+    `<path d="${path(movePts)}" class="line-red"/>` + dots(movePts, 'dot-red')
+  );
+}
