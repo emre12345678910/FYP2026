@@ -11,17 +11,17 @@ import {
   getNutritionForDay, nutritionKcalForDay,
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=42';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=42';
+} from './store.js?v=43';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=43';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=42';
+} from './charts.js?v=43';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=42';
+} from './psych.js?v=43';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -44,6 +44,22 @@ function syncBadge() {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Fast, visible tooltip for body-map regions (no slow native <title>).
+let _bmTipEl = null;
+function bindBodyMapTips(scope) {
+  if (!_bmTipEl) {
+    _bmTipEl = document.createElement('div');
+    _bmTipEl.className = 'bm-tip';
+    document.body.appendChild(_bmTipEl);
+  }
+  const tip = _bmTipEl;
+  (scope || root).querySelectorAll('.bodymap [data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', () => { tip.textContent = el.getAttribute('data-tip'); tip.classList.add('show'); });
+    el.addEventListener('mousemove', (e) => { tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY - 8) + 'px'; });
+    el.addEventListener('mouseleave', () => { tip.classList.remove('show'); });
+  });
 }
 
 // A simple read-only modal (click-outside / Esc to close).
@@ -138,6 +154,7 @@ function bindShell() {
     root.querySelectorAll('.bodymap [data-region]').forEach((el) =>
       el.addEventListener('click', () => openRegionDetail(a, checkins, el.dataset.region)));
   }
+  bindBodyMapTips(root); // fast hover labels on the coach body map
 
   root.querySelectorAll('[data-tsub]').forEach((b) =>
     b.addEventListener('click', () => { state.trendsSub = b.dataset.tsub; render(); }));
@@ -721,8 +738,7 @@ function painPanel(a, checkins) {
     : '';
 
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
-  const restMove = (p.rest != null || p.move != null)
-    ? `<span class="muted small">· rest ${p.rest ?? '—'}/10 · movement ${p.move ?? '—'}/10</span>` : '';
+  const levelTxt = p.level != null ? `<span class="muted small">· ${p.level}/10</span>` : '';
 
   // Clickable region chips below the map.
   const regionChips = activeRegions.length
@@ -747,7 +763,7 @@ function painPanel(a, checkins) {
           <div class="region-chips">${regionChips}</div>
         </div>
         <div class="pain-readout">
-          ${row('Current pain', `<span class="tier ${p.painCls}">${esc(p.painLabel)}</span> ${restMove}${p.regionName ? `<div class="muted small">Area: ${esc(p.regionName)}</div>` : ''}`)}
+          ${row('Current pain', `<span class="tier ${p.painCls}">${esc(p.painLabel)}</span> ${levelTxt}${p.regionName ? `<div class="muted small">Area: ${esc(p.regionName)}</div>` : ''}`)}
           ${row('Recommendation', `<span class="tier ${p.recCls}">${esc(p.recommendation)}</span>`)}
           ${row('Symptoms', p.symptoms.length ? p.symptoms.map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') : '<span class="muted">none reported</span>')}
           ${p.change ? row('Trend', `<span class="tier ${p.change.cls}">${esc(p.change.txt)}</span>`) : ''}
@@ -766,32 +782,34 @@ function openRegionDetail(a, checkins, regionKey) {
     .sort((x, y) => new Date(x.timestampUtc) - new Date(y.timestampUtc));
   if (!reports.length) return;
   const latest = reports[reports.length - 1];
-  const series = reports.map((c) => ({ label: sgtDay(c.timestampUtc).slice(5), rest: c.pain_rest, move: c.pain_move }));
+  const series = reports.map((c) => ({ label: sgtDay(c.timestampUtc).slice(5), pain: painLevelOf(c) }));
   const firstDay = sgtDay(reports[0].timestampUtc);
   const change = painChangeNote(checkins, regionKey);
   const head = isHeadRegion(regionKey);
 
-  const logRows = reports.slice().reverse().map((c) => `<tr>
-    <td>${esc(formatSgt(c.timestampUtc))}</td>
-    <td class="${(c.pain_rest ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_rest ?? '—'}</td>
-    <td class="${(c.pain_move ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_move ?? '—'}</td>
-    <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : '—'}</td>
-    <td>${esc(c.injury_when || '—')}</td>
-    <td>${esc(c.pain_description || '—')}</td></tr>`).join('');
+  const logRows = reports.slice().reverse().map((c) => {
+    const lvl = painLevelOf(c);
+    return `<tr>
+      <td>${esc(formatSgt(c.timestampUtc))}</td>
+      <td class="${(lvl ?? 0) >= 6 ? 'cell-red' : ''}">${lvl ?? '—'}</td>
+      <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : '—'}</td>
+      <td>${esc(c.injury_when || '—')}</td>
+      <td>${esc(c.pain_description || '—')}</td></tr>`;
+  }).join('');
 
   const body = `
     ${head ? `<div class="pain-head-warning">⚠️ Head / neck region — treat as high priority.</div>` : ''}
     <div class="hist-summary">
       <div class="hist-stat"><span class="hist-stat-k">Reports</span><span class="hist-stat-v">${reports.length}</span></div>
       <div class="hist-stat"><span class="hist-stat-k">First reported</span><span class="hist-stat-v">${esc(firstDay)}</span></div>
-      <div class="hist-stat"><span class="hist-stat-k">Latest rest / move</span><span class="hist-stat-v accent">${latest.pain_rest ?? '—'} / ${latest.pain_move ?? '—'}</span></div>
+      <div class="hist-stat"><span class="hist-stat-k">Latest pain</span><span class="hist-stat-v accent">${painLevelOf(latest) ?? '—'}/10</span></div>
       <div class="hist-stat"><span class="hist-stat-k">Status</span><span class="hist-stat-v">${esc(latest.injury_status || '—')}</span></div>
     </div>
     ${change ? `<p class="pain-change ${change.cls}">${esc(change.txt)}</p>` : ''}
     <h3 class="hist-h3">How long it's been going on</h3>
     <div class="hist-chart">${regionPainChart(series)}</div>
-    <h3 class="hist-h3">Injury questionnaire (athlete-reported)</h3>
-    <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Rest</th><th>Move</th><th>Status</th><th>When</th><th>How it happened / remarks</th></tr></thead><tbody>${logRows}</tbody></table></div>`;
+    <h3 class="hist-h3">Injury report (athlete-reported)</h3>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Pain</th><th>Status</th><th>When</th><th>How it happened / remarks</th></tr></thead><tbody>${logRows}</tbody></table></div>`;
 
   modal(`${region ? esc(region.name) : 'Area'} — pain &amp; injury`, body);
 }

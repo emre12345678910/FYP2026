@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=42';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=42';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=42';
+} from './store.js?v=43';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=43';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=43';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -43,6 +43,23 @@ function syncBadge() {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Fast, visible tooltip for body-map regions: a single floating element that
+// shows the region name instantly on hover (no slow native <title> delay).
+let _bmTipEl = null;
+function bindBodyMapTips(scope) {
+  if (!_bmTipEl) {
+    _bmTipEl = document.createElement('div');
+    _bmTipEl.className = 'bm-tip';
+    document.body.appendChild(_bmTipEl);
+  }
+  const tip = _bmTipEl;
+  (scope || root).querySelectorAll('.bodymap [data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', () => { tip.textContent = el.getAttribute('data-tip'); tip.classList.add('show'); });
+    el.addEventListener('mousemove', (e) => { tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY - 8) + 'px'; });
+    el.addEventListener('mouseleave', () => { tip.classList.remove('show'); });
+  });
 }
 
 /* --------------------------------- Shell --------------------------------- */
@@ -292,8 +309,8 @@ function trainingLog(a) {
 
 /* ----------------------- Pain & Injury (Training log) -------------------- */
 // Two clearly separated parts:
-//   • Pain monitoring  — WHERE it hurts (body map) + how much (rest/movement).
-//   • Injury monitoring — WHEN/HOW it happened + new/recurring/ongoing.
+//   • Pain monitoring — WHERE it hurts (stick-man body map) + a 0–10 pain scale.
+//   • Injury report   — WHEN/HOW it happened + new/recurring/ongoing.
 // We report exactly what the athlete marks (e.g. "wrist pain"); we never assume
 // an injury from pain alone.
 function painInjurySection() {
@@ -330,22 +347,19 @@ function painInjurySection() {
               ${PAIN_SIDES.map((s) => `<option ${picked && picked.side === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </label>
-          <div class="dl-two">
-            <label class="dl-field">Pain at rest (0–10)${scale('pain_rest')}</label>
-            <label class="dl-field">Pain on movement (0–10)${scale('pain_move')}</label>
-          </div>
+          <label class="dl-field">Pain scale (0–10)${scale('pain_rest')}</label>
           <label class="dl-field">Pain time period<input type="text" name="pain_period" placeholder="e.g. 3 days"></label>
         </div>
       </div>
 
-      <div class="pain-symptoms">
-        <span class="dl-field-label">Symptoms <span class="muted small">(select any that apply)</span></span>
+      <div class="symptom-box">
+        <span class="symptom-box-title">Symptoms <span class="muted small">(select any that apply)</span></span>
         <div class="tag-row">${PAIN_SYMPTOMS.map((s) => `<label class="tag"><input type="checkbox" name="pain_symptom" value="${esc(s)}">${esc(s)}</label>`).join('')}</div>
       </div>
     </div>
 
     <div class="dl-subsection pain-injury">
-      <div class="dl-card-head"><h4>Injury monitoring <span class="muted small">(optional)</span></h4></div>
+      <div class="dl-card-head"><h4>Injury report <span class="muted small">(optional)</span></h4></div>
       <p class="muted small">Only if you think this is an injury — context about how and when it happened.</p>
       <label class="dl-field">When did it happen?
         <select name="injury_when"><option value="">—</option>${INJURY_WHEN.map((w) => `<option>${w}</option>`).join('')}</select>
@@ -356,7 +370,7 @@ function painInjurySection() {
       <div class="dl-field">
         <span class="dl-field-label">Is this a new or existing issue?</span>
         <div class="tag-row injury-status-row">
-          ${INJURY_STATUS.map((s, i) => `<label class="tag injury-status"><input type="radio" name="injury_status" value="${s}" ${i === 0 ? '' : ''}>${s}</label>`).join('')}
+          ${INJURY_STATUS.map((s) => `<label class="tag injury-status"><input type="radio" name="injury_status" value="${s}">${s}</label>`).join('')}
         </div>
       </div>
       <label class="dl-field">Actions to reduce pain <span class="muted small">(optional)</span><textarea name="pain_actions" rows="2"></textarea></label>
@@ -856,18 +870,17 @@ function openHistory(kind, a) {
 
   if (kind === 'pain') {
     const list = checkins.filter((c) => c.pain_region || c.pain_score != null || (c.pain_symptoms && c.pain_symptoms.length) || c.pain_location);
-    const painOf = (c) => { const v = Math.max(c.pain_rest ?? 0, c.pain_move ?? 0); return (c.pain_rest != null || c.pain_move != null) ? v : (c.pain_score ?? null); };
+    const painOf = (c) => ((c.pain_rest != null || c.pain_move != null) ? Math.max(c.pain_rest ?? 0, c.pain_move ?? 0) : (c.pain_score ?? null));
     const body = `
       <h3 class="hist-h3">Pain &amp; Injury History</h3>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Area</th><th>Rest</th><th>Move</th><th>Symptoms</th><th>Injury</th></tr></thead>
-        <tbody>${list.length ? list.slice().reverse().map((c) => `<tr>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Area</th><th>Pain</th><th>Symptoms</th><th>Injury</th></tr></thead>
+        <tbody>${list.length ? list.slice().reverse().map((c) => { const lvl = painOf(c); return `<tr>
           <td>${esc(formatSgt(c.timestampUtc))}</td>
           <td>${esc((c.pain_region ? regionLabel(c.pain_region) : c.pain_location) || '—')}</td>
-          <td class="${(c.pain_rest ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_rest ?? '—'}</td>
-          <td class="${(c.pain_move ?? 0) >= 6 ? 'cell-red' : ''}">${c.pain_move ?? (c.pain_score ?? '—')}</td>
+          <td class="${(lvl ?? 0) >= 6 ? 'cell-red' : ''}">${lvl ?? '—'}</td>
           <td>${(c.pain_symptoms || []).map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') || '—'}</td>
-          <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : ''}${c.injury_when ? ` <span class="muted small">${esc(c.injury_when)}</span>` : (c.injury_status ? '' : '—')}</td></tr>`).join('')
-          : '<tr><td colspan="6" class="muted">No pain entries yet.</td></tr>'}</tbody></table></div>`;
+          <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : ''}${c.injury_when ? ` <span class="muted small">${esc(c.injury_when)}</span>` : (c.injury_status ? '' : '—')}</td></tr>`; }).join('')
+          : '<tr><td colspan="5" class="muted">No pain entries yet.</td></tr>'}</tbody></table></div>`;
     return historyModal('Pain & Injury History', sub, body);
   }
 }
@@ -1261,6 +1274,7 @@ function bindTraining(a) {
   root.querySelectorAll('[data-bmview]').forEach((b) => b.addEventListener('click', () => {
     state.pain.view = b.dataset.bmview; render();
   }));
+  bindBodyMapTips(root); // fast hover labels
   // Tap a region on the body map to select it.
   root.querySelectorAll('.bodymap [data-region]').forEach((el) => el.addEventListener('click', () => {
     state.pain.region = el.dataset.region;
@@ -1290,11 +1304,12 @@ function bindTraining(a) {
       athleteId: a.id,
       srpe: num('srpe'), intensity_level: str('intensity_level') || null, duration_mins: num('duration_mins'),
       train_start: str('train_start') || null, train_end: str('train_end') || null,
-      // Pain monitoring
+      // Pain monitoring — single 0–10 pain scale (stored as pain_score and
+      // mirrored to pain_rest for the dashboard/region trend readers).
       pain_region: str('pain_region') || null, pain_side: str('pain_side') || null,
-      pain_rest: num('pain_rest'), pain_move: num('pain_move'),
+      pain_score: num('pain_rest'), pain_rest: num('pain_rest'),
       pain_symptoms: f.getAll('pain_symptom'), pain_period: str('pain_period') || null,
-      // Injury monitoring
+      // Injury report
       injury_when: str('injury_when') || null, injury_status: str('injury_status') || null,
       pain_description: str('pain_description') || null, pain_actions: str('pain_actions') || null,
     }, a);
