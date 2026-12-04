@@ -435,16 +435,48 @@ export function calorieWeekChart(series) {
 //   opts.heat : { [regionKey]: 0..10 } pain level → red glow intensity.
 //   opts.selected : a region key to outline as "selected" (picker mode).
 //   opts.clickable: if true, each region blob gets data-region for click wiring.
-// A simple STICK MAN (head circle + straight-line torso, arms, legs) in the
-// 100×220 coordinate space. Front and back use the same figure.
-function stickMan() {
-  return ''
-    + '<circle cx="50" cy="16" r="11" class="bm-stick"/>'   // head
-    + '<line x1="50" y1="27" x2="50" y2="118" class="bm-stick"/>' // spine/torso
-    + '<line x1="50" y1="46" x2="18" y2="100" class="bm-stick"/>' // left arm
-    + '<line x1="50" y1="46" x2="82" y2="100" class="bm-stick"/>' // right arm
-    + '<line x1="50" y1="118" x2="40" y2="212" class="bm-stick"/>' // left leg
-    + '<line x1="50" y1="118" x2="60" y2="212" class="bm-stick"/>'; // right leg
+// A plain WHITE MUSCULAR human figure (no face) in the 100×220 coordinate
+// space. Built from filled body parts; `view` tweaks the muscle definition
+// lines (pecs/abs on the front, spine/shoulder-blades on the back).
+function muscularBody(view) {
+  // Outline: head, traps/shoulders, muscular arms, V-taper torso, legs.
+  const body = `
+    <circle cx="50" cy="13" r="9" class="bm-body"/>
+    <path class="bm-body" d="
+      M44 22 L56 22
+      C60 22 63 25 66 28
+      C72 33 80 40 83 54
+      C84 60 82 64 78 64
+      C74 64 72 58 70 50
+      C69 58 70 70 71 82
+      C72 92 70 100 66 110
+      L60 110
+      C60 96 59 86 57 80
+      C56 96 55 108 54 118
+      C56 140 55 160 53 182
+      C52 196 51 206 50 214
+      C49 206 48 196 47 182
+      C45 160 44 140 46 118
+      C45 108 44 96 43 80
+      C41 86 40 96 40 110
+      L34 110
+      C30 100 28 92 29 82
+      C30 70 31 58 30 50
+      C28 58 26 64 22 64
+      C18 64 16 60 17 54
+      C20 40 28 33 34 28
+      C37 25 40 22 44 22 Z"/>`;
+  // Muscle definition (plain, lighter strokes; no face).
+  const def = view === 'back'
+    ? `
+      <line class="bm-def" x1="50" y1="26" x2="50" y2="104"/>
+      <path class="bm-def" d="M40 36 C45 42 55 42 60 36"/>
+      <path class="bm-def" d="M38 50 C44 56 56 56 62 50"/>`
+    : `
+      <path class="bm-def" d="M40 40 C44 48 47 50 50 50 C53 50 56 48 60 40"/>
+      <line class="bm-def" x1="50" y1="52" x2="50" y2="96"/>
+      <path class="bm-def" d="M43 62 L57 62 M43 72 L57 72 M44 82 L56 82"/>`;
+  return body + def;
 }
 
 export function bodyMap(regions, opts = {}) {
@@ -470,7 +502,7 @@ export function bodyMap(regions, opts = {}) {
   }).join('');
 
   return `<svg viewBox="0 0 100 220" class="bodymap" xmlns="http://www.w3.org/2000/svg">
-    ${stickMan()}
+    ${muscularBody(view)}
     ${blobs}
   </svg>`;
 }

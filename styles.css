@@ -822,9 +822,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* ====================== Pain & Injury — body map ======================= */
 .bodymap { width: 100%; max-width: 230px; height: auto; display: block; margin: 0 auto; overflow: visible; }
-.bm-stick { fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
-circle.bm-stick { fill: var(--panel-2); }
-.bm-region { fill: rgba(255,255,255,.06); stroke: var(--line); stroke-width: .6; }
+/* Plain white muscular body (no face). */
+.bm-body { fill: #ffffff; stroke: #c7ced6; stroke-width: 0.8; }
+.bm-def { fill: none; stroke: #b9c1cb; stroke-width: 0.7; stroke-linecap: round; opacity: .8; }
+.bm-region { fill: rgba(120,140,160,.05); stroke: rgba(120,140,160,.35); stroke-width: .5; }
 .bm-region.clickable { cursor: pointer; }
 .bm-region.clickable:hover { fill: rgba(78,161,255,.25); stroke: var(--blue); }
 .bm-region.hot { stroke: #ff3b30; stroke-width: 1; }
@@ -884,3 +885,24 @@ circle.bm-stick { fill: var(--panel-2); }
   display: block; font-size: 11px; font-weight: 700; color: var(--accent);
   text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px;
 }
+/* Clickable option pills (tap to toggle; the checkbox is visual, not a tick). */
+.option-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.option-pill {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  background: #0e141b; border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; font-size: 13px; color: var(--text); margin: 0; user-select: none;
+  transition: border-color .12s, background .12s;
+}
+.option-pill input { position: absolute; opacity: 0; width: 0; height: 0; }
+.option-pill::before {
+  content: ''; width: 15px; height: 15px; flex: 0 0 auto;
+  border: 1.5px solid var(--muted); border-radius: 4px; background: transparent;
+  transition: .12s;
+}
+.option-pill:hover { border-color: var(--muted); }
+.option-pill:has(input:checked) { background: rgba(78,161,255,.14); border-color: var(--blue); color: var(--blue); }
+.option-pill:has(input:checked)::before {
+  background: var(--blue); border-color: var(--blue);
+  box-shadow: inset 0 0 0 2px #0e141b;
+}
+.option-pill input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }

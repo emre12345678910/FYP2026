@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=43';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=43';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=43';
+} from './store.js?v=44';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=44';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=44';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -354,7 +354,7 @@ function painInjurySection() {
 
       <div class="symptom-box">
         <span class="symptom-box-title">Symptoms <span class="muted small">(select any that apply)</span></span>
-        <div class="tag-row">${PAIN_SYMPTOMS.map((s) => `<label class="tag"><input type="checkbox" name="pain_symptom" value="${esc(s)}">${esc(s)}</label>`).join('')}</div>
+        <div class="option-row">${PAIN_SYMPTOMS.map((s) => `<label class="option-pill"><input type="checkbox" name="pain_symptom" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
       </div>
     </div>
 
