@@ -18,9 +18,10 @@ import {
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
-} from './store.js?v=46';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=46';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=46';
+  applyScheduleBlocks, parseScheduleImage, visionImportConfigured,
+} from './store.js?v=47';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=47';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=47';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -32,7 +33,10 @@ let state = {
   // Pain picker (Training log): which body view is shown + the picked region.
   pain: { view: 'front', region: null },
   // Schedule: week offset from the current week (0 = this week, +1 = next…).
-  schedWeekOffset: 0, schedFill: 'Training',
+  // schedImport: transient photo-import UI (not persisted) —
+  //   busy (parsing), error (message), preview (parsed blocks awaiting confirm).
+  schedWeekOffset: 0,
+  schedImport: { busy: false, error: null, preview: null },
 };
 
 function athleteById(id) { return getAthletes().find((a) => a.id === id); }
@@ -379,15 +383,16 @@ function painInjurySection() {
 // Weekly training timetable: 7 days × 30-min slots. Athletes tap cells to mark
 // training blocks; coaches see the same grid read-only. The system reads the
 // first/last marked slot of a day to know when training starts and ends.
-const SCHED_TYPES = [
-  { label: 'Training', cls: 'sch-training' },
-  { label: 'Gym / S&C', cls: 'sch-gym' },
-  { label: 'Match / Spar', cls: 'sch-match' },
-  { label: 'Rest', cls: 'sch-rest' },
-];
-function schedTypeCls(label) {
-  const t = SCHED_TYPES.find((x) => x.label === label);
-  return t ? t.cls : 'sch-training';
+// Athletes label each block themselves (free text). To keep distinct
+// activities visually separable, each label gets a stable colour picked from a
+// small palette by hashing the (lower-cased) label text.
+const SCHED_PALETTE = ['sch-c1', 'sch-c2', 'sch-c3', 'sch-c4', 'sch-c5', 'sch-c6'];
+function schedLabelCls(label) {
+  const s = String(label || '').trim().toLowerCase();
+  if (!s) return SCHED_PALETTE[0];
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return SCHED_PALETTE[h % SCHED_PALETTE.length];
 }
 
 // Build the Monday-anchored week for the current offset.
@@ -405,8 +410,6 @@ function schedWeek() {
 function scheduleView(a, readOnly) {
   const { info, days } = schedWeek();
   const sched = getScheduleWeek(a.id, info.key);
-  const fillBtns = readOnly ? '' : SCHED_TYPES.map((t) =>
-    `<button type="button" class="sch-type-btn ${t.cls} ${state.schedFill === t.label ? 'active' : ''}" data-schedfill="${esc(t.label)}">${esc(t.label)}</button>`).join('');
 
   const headRow = `<tr><th class="sch-time-col">Time</th>${days.map((d) =>
     `<th><div>${d.name}</div><div class="muted small">${d.date}</div></th>`).join('')}</tr>`;
@@ -415,7 +418,7 @@ function scheduleView(a, readOnly) {
     const cells = days.map((d) => {
       const slot = sched.slots[`${d.name}|${time}`];
       const filled = !!slot;
-      const cls = filled ? `sch-cell filled ${schedTypeCls(slot.label)}` : 'sch-cell';
+      const cls = filled ? `sch-cell filled ${schedLabelCls(slot.label)}` : 'sch-cell';
       const attrs = readOnly ? '' : `data-schedday="${d.name}" data-schedtime="${time}"`;
       const title = filled ? ` title="${esc(slot.label)}"` : '';
       return `<td class="${cls}" ${attrs}${title}>${filled ? `<span class="sch-cell-lbl">${esc(slot.label)}</span>` : ''}</td>`;
@@ -432,26 +435,69 @@ function scheduleView(a, readOnly) {
       ${state.schedWeekOffset !== 0 && !readOnly ? '<button type="button" class="ghost" data-schedweek="0">This week</button>' : ''}
     </div>`;
 
+  const tools = readOnly ? '' : `
+    <div class="sch-tools">
+      <span class="muted small">Tap an empty slot to name what you're doing (e.g. Boxing, Run, Rest). Tap a filled slot to edit or clear it.</span>
+      <div class="sch-tools-btns">
+        <button type="button" class="ghost sch-photo" data-schedphoto="1">📷 Import from photo</button>
+        <input type="file" accept="image/*" id="sched-photo-file" hidden>
+        <button type="button" class="ghost sch-clear" data-schedclear="1">Clear week</button>
+      </div>
+    </div>
+    ${schedImportPanel()}`;
+
   return `
   <div class="daily-log">
     <div class="daily-log-head">
       <div>
-        <h1 class="daily-title">Training Schedule${readOnly ? '' : ''}</h1>
+        <h1 class="daily-title">Training Schedule</h1>
         <p class="daily-sub">BOXING · TRAIN · RECOVER · REPEAT · ${esc(a.name)}</p>
       </div>
     </div>
     ${nav}
-    ${readOnly ? '' : `
-    <div class="sch-tools">
-      <span class="muted small">Tap a 30-min slot to mark it. Pick a type first:</span>
-      <div class="sch-type-row">${fillBtns}</div>
-      <button type="button" class="ghost sch-clear" data-schedclear="1">Clear week</button>
-    </div>`}
+    ${tools}
     <div class="sch-wrap">
       <table class="sch-table">${headRow}${rows}</table>
     </div>
-    <p class="muted small">${readOnly ? 'Read-only view of the athlete’s schedule.' : 'Your coach can see this schedule. Tap a filled slot again to clear it.'}</p>
+    <p class="muted small">${readOnly ? 'Read-only view of the athlete’s schedule.' : 'Your coach can see this schedule.'}</p>
   </div>`;
+}
+
+// The photo-import status/preview panel (busy spinner, error, or a confirmable
+// preview of the blocks the reader found). Returns '' when idle.
+function schedImportPanel() {
+  const imp = state.schedImport;
+  if (imp.busy) {
+    return `<div class="sch-import"><p class="muted">📷 Reading your schedule photo… this can take a few seconds.</p></div>`;
+  }
+  if (imp.error) {
+    return `<div class="sch-import err"><p>⚠️ ${esc(imp.error)}</p>
+      <button type="button" class="ghost" data-schedimportclose="1">Dismiss</button></div>`;
+  }
+  if (imp.preview && imp.preview.length) {
+    const rows = imp.preview.map((b, i) => `
+      <tr>
+        <td>${esc(b.day)}</td>
+        <td>${esc(b.startTime)}${b.endTime ? '–' + esc(b.endTime) : ''}</td>
+        <td>${esc(b.label)}</td>
+        <td><button type="button" class="link-btn" data-schedimportdrop="${i}" title="Remove this block">✕</button></td>
+      </tr>`).join('');
+    return `<div class="sch-import">
+      <p><strong>Found ${imp.preview.length} block(s).</strong> Check them, then apply. Nothing is saved until you press Apply.</p>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Day</th><th>Time</th><th>What</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <label class="sch-import-replace"><input type="checkbox" id="sched-import-replace"> Replace everything in this week (otherwise merge)</label>
+      <div class="sch-import-actions">
+        <button type="button" class="primary" data-schedimportapply="1">Apply to this week</button>
+        <button type="button" class="ghost" data-schedimportclose="1">Cancel</button>
+      </div>
+    </div>`;
+  }
+  if (imp.preview && imp.preview.length === 0) {
+    return `<div class="sch-import err"><p>Couldn't find any schedule blocks in that photo. Try a clearer, straight-on picture.</p>
+      <button type="button" class="ghost" data-schedimportclose="1">Dismiss</button></div>`;
+  }
+  return '';
 }
 
 function bindSchedule(a) {
@@ -462,22 +508,72 @@ function bindSchedule(a) {
     state.schedWeekOffset = v === '0' ? 0 : state.schedWeekOffset + Number(v);
     render();
   }));
-  // Fill-type picker.
-  root.querySelectorAll('[data-schedfill]').forEach((b) => b.addEventListener('click', () => {
-    state.schedFill = b.dataset.schedfill; render();
-  }));
-  // Tap a cell to toggle (set to current fill type, or clear if already that type).
+  // Tap a cell: empty → prompt for a label; filled → prompt to edit (empty clears).
   root.querySelectorAll('[data-schedday]').forEach((td) => td.addEventListener('click', () => {
     const day = td.dataset.schedday, time = td.dataset.schedtime;
     const cur = getScheduleWeek(a.id, info.key).slots[`${day}|${time}`];
-    if (cur && cur.label === state.schedFill) setScheduleSlot(a.id, info.key, day, time, '');
-    else setScheduleSlot(a.id, info.key, day, time, state.schedFill);
+    const label = prompt(
+      cur ? `Edit this block (clear the text to remove it):` : `What are you doing ${day} at ${time}?`,
+      cur ? cur.label : '');
+    if (label === null) return; // cancelled
+    setScheduleSlot(a.id, info.key, day, time, label.trim()); // '' clears
     render();
   }));
   // Clear week.
   const clr = root.querySelector('[data-schedclear]');
   if (clr) clr.addEventListener('click', () => {
     if (confirm('Clear the whole schedule for this week?')) { clearScheduleWeek(a.id, info.key); render(); }
+  });
+
+  // --- Photo import ---
+  const photoBtn = root.querySelector('[data-schedphoto]');
+  const photoFile = root.querySelector('#sched-photo-file');
+  if (photoBtn && photoFile) {
+    photoBtn.addEventListener('click', () => {
+      if (!visionImportConfigured()) {
+        state.schedImport = { busy: false, preview: null,
+          error: 'Photo import isn’t set up yet. A coach needs to deploy the schedule-reader function and paste its URL into js/api.js (VISION_IMPORT_URL). See functions/README.md.' };
+        render();
+        return;
+      }
+      photoFile.click();
+    });
+    photoFile.addEventListener('change', async () => {
+      const file = photoFile.files && photoFile.files[0];
+      if (!file) return;
+      state.schedImport = { busy: true, error: null, preview: null };
+      render();
+      try {
+        const blocks = await parseScheduleImage(file, { days: SCHEDULE_DAYS, slots: SCHEDULE_SLOTS });
+        state.schedImport = { busy: false, error: null, preview: blocks };
+      } catch (e) {
+        state.schedImport = { busy: false, error: e.message || 'Import failed.', preview: null };
+      }
+      render();
+    });
+  }
+  // Drop a single previewed block.
+  root.querySelectorAll('[data-schedimportdrop]').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.schedimportdrop);
+    if (state.schedImport.preview) {
+      state.schedImport.preview = state.schedImport.preview.filter((_, idx) => idx !== i);
+      render();
+    }
+  }));
+  // Apply previewed blocks to the current week.
+  const applyBtn = root.querySelector('[data-schedimportapply]');
+  if (applyBtn) applyBtn.addEventListener('click', () => {
+    const replace = !!root.querySelector('#sched-import-replace')?.checked;
+    const n = applyScheduleBlocks(a.id, info.key, state.schedImport.preview || [], replace);
+    state.schedImport = { busy: false, error: null, preview: null };
+    render();
+    alert(n > 0 ? `Added ${n} slot(s) to this week's schedule.` : 'Nothing was added (no recognisable blocks).');
+  });
+  // Close/cancel the import panel.
+  const closeBtn = root.querySelector('[data-schedimportclose]');
+  if (closeBtn) closeBtn.addEventListener('click', () => {
+    state.schedImport = { busy: false, error: null, preview: null };
+    render();
   });
 }
 

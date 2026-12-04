@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=46';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=46';
+} from './store.js?v=47';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=47';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=46';
+} from './charts.js?v=47';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=46';
+} from './psych.js?v=47';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -922,17 +922,16 @@ function trainingPanel(a, checkins) {
 /* ---------------------------- Schedule tab ------------------------------ */
 // Read-only view of the athlete's weekly training timetable (7 days × 30-min
 // slots). Coaches can navigate weeks but cannot edit — editing lives only in
-// the athlete Input app. Colour matches the athlete-side fill types.
-function schedTypeClsCoach(label) {
-  const map = {
-    'Training': 'sch-training',
-    'Gym / S&C': 'sch-gym',
-    'Match / Spar': 'sch-match',
-    'Rest': 'sch-rest',
-  };
-  return map[label] || 'sch-training';
+// the athlete Input app. Each free-text label gets a stable colour by hashing
+// its text (same scheme as the athlete-side grid).
+const SCHED_PALETTE_COACH = ['sch-c1', 'sch-c2', 'sch-c3', 'sch-c4', 'sch-c5', 'sch-c6'];
+function schedLabelClsCoach(label) {
+  const s = String(label || '').trim().toLowerCase();
+  if (!s) return SCHED_PALETTE_COACH[0];
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return SCHED_PALETTE_COACH[h % SCHED_PALETTE_COACH.length];
 }
-
 function scheduleViewCoach(a) {
   const d = new Date(Date.now() + state.schedWeekOffset * 7 * 86400000);
   const info = scheduleWeekInfo(d); // { key, label, start (Mon YYYY-MM-DD) }
@@ -951,7 +950,7 @@ function scheduleViewCoach(a) {
     const cells = days.map((dd) => {
       const slot = sched.slots[`${dd.name}|${time}`];
       const filled = !!slot;
-      const cls = filled ? `sch-cell filled ${schedTypeClsCoach(slot.label)}` : 'sch-cell';
+      const cls = filled ? `sch-cell filled ${schedLabelClsCoach(slot.label)}` : 'sch-cell';
       const title = filled ? ` title="${esc(slot.label)}"` : '';
       return `<td class="${cls}"${title}>${filled ? `<span class="sch-cell-lbl">${esc(slot.label)}</span>` : ''}</td>`;
     }).join('');
