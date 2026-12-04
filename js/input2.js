@@ -7,7 +7,7 @@
 import {
   getAthletes, addAthlete, updateAthlete, deleteAthlete, saveCheckin, saveMentalLog,
   checkinsForAthlete, mentalLogsForAthlete, lastBodyMass, hydrationMlForDay,
-  sleepHoursBetween, sleepMinutesBetween, trainMinutesBetween, formatHoursMinutes, formatSgt, sgtDay, sgtWeek,
+  sleepHoursBetween, sleepMinutesBetween, formatHoursMinutes, formatSgt, sgtDay, sgtWeek,
   getHydrationToday, addBottle, removeBottle, DEFAULT_BOTTLE_ML,
   hydrationGoalMl, exerciseMinutesToday,
   exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
@@ -17,9 +17,10 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=44';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=44';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=44';
+  SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
+} from './store.js?v=45';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=45';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=45';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -30,6 +31,8 @@ let state = {
   nutri: { show: true, portion: 1, selectedFood: 0, search: '', grams: null },
   // Pain picker (Training log): which body view is shown + the picked region.
   pain: { view: 'front', region: null },
+  // Schedule: week offset from the current week (0 = this week, +1 = next…).
+  schedWeekOffset: 0, schedFill: 'Training',
 };
 
 function athleteById(id) { return getAthletes().find((a) => a.id === id); }
@@ -82,6 +85,7 @@ function render() {
       </div>
       <nav class="tabs">
         <button class="tab ${state.section === 'physio' ? 'active' : ''}" data-section="physio">🫀 Physiological</button>
+        <button class="tab ${state.section === 'schedule' ? 'active' : ''}" data-section="schedule">📅 Schedule</button>
         <button class="tab ${state.section === 'mental' ? 'active' : ''}" data-section="mental">🧠 Mental log</button>
       </nav>
       <div class="athlete-picker-top">
@@ -99,12 +103,14 @@ function render() {
     </header>
     <main>${!a ? '<section class="panel"><p class="muted">Add an athlete to start logging.</p></section>'
       : state.section === 'mental' ? mentalLog(a)
+      : state.section === 'schedule' ? scheduleView(a, false)
       : physioSection(a)}</main>
   `;
 
   bindShell();
   if (!a) return;
   if (state.section === 'mental') { bindMental(a); return; }
+  if (state.section === 'schedule') { bindSchedule(a); return; }
   // Physiological section
   if (state.physioSub === 'daily') bindDaily(a);
   else bindTraining(a);
@@ -284,17 +290,10 @@ function trainingLog(a) {
           </label>
         </div>
 
-        <!-- Training clock: start / end → computed duration (like the Sleep tracker) -->
-        <div class="dl-two">
-          <label class="dl-field">Train Start<div class="time-row"><input type="time" name="train_start" id="train-start"><button type="button" class="ghost train-now" data-target="train-start">now</button></div></label>
-          <label class="dl-field">Train End<div class="time-row"><input type="time" name="train_end" id="train-end"><button type="button" class="ghost train-now" data-target="train-end">now</button></div></label>
+        <div class="dl-row-fields">
+          <label class="dl-field">Duration (min)<input type="number" min="0" step="5" name="duration_mins" id="duration-mins" placeholder="e.g. 60"></label>
         </div>
-        <div class="dl-total-row">
-          <span class="dl-field-label">Session Duration</span>
-          <span class="dl-total-value" id="train-duration-display">—</span>
-        </div>
-        <!-- duration_mins is computed from the clock; hidden so it still submits. -->
-        <input type="hidden" name="duration_mins" id="duration-mins">
+        <p class="muted small">Tip: set your start/end times in the <strong>📅 Schedule</strong> tab — the system uses that to know when you train.</p>
 
         ${painInjurySection()}
       </section>
@@ -349,12 +348,11 @@ function painInjurySection() {
           </label>
           <label class="dl-field">Pain scale (0–10)${scale('pain_rest')}</label>
           <label class="dl-field">Pain time period<input type="text" name="pain_period" placeholder="e.g. 3 days"></label>
+          <div class="symptom-box">
+            <span class="symptom-box-title">Symptoms <span class="muted small">(select any that apply)</span></span>
+            <div class="option-row">${PAIN_SYMPTOMS.map((s) => `<label class="option-pill"><input type="checkbox" name="pain_symptom" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
+          </div>
         </div>
-      </div>
-
-      <div class="symptom-box">
-        <span class="symptom-box-title">Symptoms <span class="muted small">(select any that apply)</span></span>
-        <div class="option-row">${PAIN_SYMPTOMS.map((s) => `<label class="option-pill"><input type="checkbox" name="pain_symptom" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
       </div>
     </div>
 
@@ -375,6 +373,112 @@ function painInjurySection() {
       </div>
       <label class="dl-field">Actions to reduce pain <span class="muted small">(optional)</span><textarea name="pain_actions" rows="2"></textarea></label>
     </div>`;
+}
+
+/* =============================== SCHEDULE =============================== */
+// Weekly training timetable: 7 days × 30-min slots. Athletes tap cells to mark
+// training blocks; coaches see the same grid read-only. The system reads the
+// first/last marked slot of a day to know when training starts and ends.
+const SCHED_TYPES = [
+  { label: 'Training', cls: 'sch-training' },
+  { label: 'Gym / S&C', cls: 'sch-gym' },
+  { label: 'Match / Spar', cls: 'sch-match' },
+  { label: 'Rest', cls: 'sch-rest' },
+];
+function schedTypeCls(label) {
+  const t = SCHED_TYPES.find((x) => x.label === label);
+  return t ? t.cls : 'sch-training';
+}
+
+// Build the Monday-anchored week for the current offset.
+function schedWeek() {
+  const d = new Date(Date.now() + state.schedWeekOffset * 7 * 86400000);
+  const info = scheduleWeekInfo(d); // { key, label, start (Mon YYYY-MM-DD) }
+  const start = new Date(info.start + 'T00:00:00Z');
+  const days = SCHEDULE_DAYS.map((name, i) => {
+    const dt = new Date(start.getTime() + i * 86400000);
+    return { name, date: `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}` };
+  });
+  return { info, days };
+}
+
+function scheduleView(a, readOnly) {
+  const { info, days } = schedWeek();
+  const sched = getScheduleWeek(a.id, info.key);
+  const fillBtns = readOnly ? '' : SCHED_TYPES.map((t) =>
+    `<button type="button" class="sch-type-btn ${t.cls} ${state.schedFill === t.label ? 'active' : ''}" data-schedfill="${esc(t.label)}">${esc(t.label)}</button>`).join('');
+
+  const headRow = `<tr><th class="sch-time-col">Time</th>${days.map((d) =>
+    `<th><div>${d.name}</div><div class="muted small">${d.date}</div></th>`).join('')}</tr>`;
+
+  const rows = SCHEDULE_SLOTS.map((time) => {
+    const cells = days.map((d) => {
+      const slot = sched.slots[`${d.name}|${time}`];
+      const filled = !!slot;
+      const cls = filled ? `sch-cell filled ${schedTypeCls(slot.label)}` : 'sch-cell';
+      const attrs = readOnly ? '' : `data-schedday="${d.name}" data-schedtime="${time}"`;
+      const title = filled ? ` title="${esc(slot.label)}"` : '';
+      return `<td class="${cls}" ${attrs}${title}>${filled ? `<span class="sch-cell-lbl">${esc(slot.label)}</span>` : ''}</td>`;
+    }).join('');
+    const showTime = time.endsWith(':00');
+    return `<tr><td class="sch-time-col ${showTime ? '' : 'half'}">${showTime ? time : ''}</td>${cells}</tr>`;
+  }).join('');
+
+  const nav = `
+    <div class="sch-nav">
+      <button type="button" class="ghost" data-schedweek="-1">← Prev</button>
+      <strong>${info.label} · week of ${esc(info.start)}</strong>
+      <button type="button" class="ghost" data-schedweek="1">Next →</button>
+      ${state.schedWeekOffset !== 0 && !readOnly ? '<button type="button" class="ghost" data-schedweek="0">This week</button>' : ''}
+    </div>`;
+
+  return `
+  <div class="daily-log">
+    <div class="daily-log-head">
+      <div>
+        <h1 class="daily-title">Training Schedule${readOnly ? '' : ''}</h1>
+        <p class="daily-sub">BOXING · TRAIN · RECOVER · REPEAT · ${esc(a.name)}</p>
+      </div>
+    </div>
+    ${nav}
+    ${readOnly ? '' : `
+    <div class="sch-tools">
+      <span class="muted small">Tap a 30-min slot to mark it. Pick a type first:</span>
+      <div class="sch-type-row">${fillBtns}</div>
+      <button type="button" class="ghost sch-clear" data-schedclear="1">Clear week</button>
+    </div>`}
+    <div class="sch-wrap">
+      <table class="sch-table">${headRow}${rows}</table>
+    </div>
+    <p class="muted small">${readOnly ? 'Read-only view of the athlete’s schedule.' : 'Your coach can see this schedule. Tap a filled slot again to clear it.'}</p>
+  </div>`;
+}
+
+function bindSchedule(a) {
+  const { info } = schedWeek();
+  // Week navigation.
+  root.querySelectorAll('[data-schedweek]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.schedweek;
+    state.schedWeekOffset = v === '0' ? 0 : state.schedWeekOffset + Number(v);
+    render();
+  }));
+  // Fill-type picker.
+  root.querySelectorAll('[data-schedfill]').forEach((b) => b.addEventListener('click', () => {
+    state.schedFill = b.dataset.schedfill; render();
+  }));
+  // Tap a cell to toggle (set to current fill type, or clear if already that type).
+  root.querySelectorAll('[data-schedday]').forEach((td) => td.addEventListener('click', () => {
+    const day = td.dataset.schedday, time = td.dataset.schedtime;
+    const cur = getScheduleWeek(a.id, info.key).slots[`${day}|${time}`];
+    if (cur && cur.label === state.schedFill) setScheduleSlot(a.id, info.key, day, time, '');
+    else setScheduleSlot(a.id, info.key, day, time, state.schedFill);
+    render();
+  }));
+  // Clear week.
+  const clr = root.querySelector('[data-schedclear]');
+  if (clr) clr.addEventListener('click', () => {
+    if (confirm('Clear the whole schedule for this week?')) { clearScheduleWeek(a.id, info.key); render(); }
+  });
 }
 
 /* ============================== MENTAL LOG ============================== */
@@ -556,8 +660,14 @@ function nutritionCard(a) {
     : '<p class="muted small">No food logged yet today.</p>';
 
   const foodButtons = filtered.length
-    ? filtered.map(({ fd, i }) =>
-        `<button type="button" class="food-db-item ${i === selectedFood ? 'sel' : ''}" data-food-pick="${i}">${esc(fd.name)} · ${fd.per100g != null ? `${fd.per100g} /100g ⚖️` : fd.kcal}</button>`).join('')
+    ? filtered.map(({ fd, i }) => {
+        const amt = fd.per100g != null ? `${fd.per100g} /100g ⚖️` : `${fd.kcal} kcal`;
+        const serv = fd.per100g != null ? '⚖️ weigh by grams' : (fd.serving || '');
+        return `<button type="button" class="food-db-item ${i === selectedFood ? 'sel' : ''}" data-food-pick="${i}">
+          <span class="food-db-name">${esc(fd.name)}</span>
+          <span class="food-db-meta">${esc(amt)}${serv ? ` · ${esc(serv)}` : ''}</span>
+        </button>`;
+      }).join('')
     : '<p class="muted small">No foods match your search.</p>';
 
   const portionBtns = [0.5, 1, 1.5, 2].map((p) =>
@@ -656,7 +766,7 @@ function nutritionCard(a) {
                </div>
              </div>`
           : `<div class="portion-row"><span class="dl-field-label">Portion multiplier</span><div class="portion-btns">${portionBtns}</div></div>`}
-        <div class="food-sel-preview">${esc(sel.name)} ${byGram ? `· ${grams} g` : `· ${portion}x`} <strong>+${kcalFmt(selKcal)} kcal</strong></div>
+        <div class="food-sel-preview">${esc(sel.name)} ${byGram ? `· ${grams} g` : `· ${portion}x${sel.serving ? ` (${esc(sel.serving)})` : ''}`} <strong>+${kcalFmt(selKcal)} kcal</strong></div>
         <button type="button" class="primary food-estimate-add" id="food-estimate-add">Add to Food Log</button>
       </div>
     </div>` : ''}
@@ -1241,35 +1351,6 @@ function bindDaily(a) {
 }
 
 function bindTraining(a) {
-  // Training clock: compute session duration from start/end (mirrors sleep).
-  const trainStart = root.querySelector('#train-start');
-  const trainEnd = root.querySelector('#train-end');
-  const durationField = root.querySelector('#duration-mins');
-  const trainDisp = root.querySelector('#train-duration-display');
-  function recalcTraining() {
-    if (!trainStart || !trainEnd) return;
-    const mins = trainMinutesBetween(trainStart.value, trainEnd.value);
-    if (mins != null) {
-      durationField.value = mins;
-      trainDisp.textContent = formatHoursMinutes(mins);
-      trainDisp.classList.remove('short');
-    } else {
-      durationField.value = '';
-      // If both times are set but invalid (end ≤ start), warn; else just reset.
-      const both = trainStart.value && trainEnd.value;
-      trainDisp.textContent = both ? 'End must be after start' : '—';
-      trainDisp.classList.toggle('short', !!both);
-    }
-  }
-  root.querySelectorAll('.train-now').forEach((b) => b.addEventListener('click', () => {
-    const target = root.querySelector('#' + b.dataset.target);
-    const now = new Date();
-    target.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    recalcTraining();
-  }));
-  if (trainStart) trainStart.addEventListener('change', recalcTraining);
-  if (trainEnd) trainEnd.addEventListener('change', recalcTraining);
-
   // Body-map view toggle (Front / Back).
   root.querySelectorAll('[data-bmview]').forEach((b) => b.addEventListener('click', () => {
     state.pain.view = b.dataset.bmview; render();
@@ -1303,7 +1384,6 @@ function bindTraining(a) {
     saveCheckin({
       athleteId: a.id,
       srpe: num('srpe'), intensity_level: str('intensity_level') || null, duration_mins: num('duration_mins'),
-      train_start: str('train_start') || null, train_end: str('train_end') || null,
       // Pain monitoring — single 0–10 pain scale (stored as pain_score and
       // mirrored to pain_rest for the dashboard/region trend readers).
       pain_region: str('pain_region') || null, pain_side: str('pain_side') || null,
