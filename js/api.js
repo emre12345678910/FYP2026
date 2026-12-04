@@ -58,6 +58,7 @@ export const KEYS = {
   overrides: 'eastside_fc_overrides_v1',
   hydration: 'eastside_fc_hydration_v1',
   nutrition: 'eastside_fc_nutrition_v1',
+  schedule: 'eastside_fc_schedule_v1',
 };
 
 function serverBase() {
@@ -207,7 +208,7 @@ function applyMergedState(data) {
   data = data || {};
   let changed = false;
   const arrayKeys = [KEYS.athletes, KEYS.checkins, KEYS.mental];
-  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition];
+  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition, KEYS.schedule];
   for (const key of arrayKeys) {
     const merged = mergeById(readLocal(key, []), data[key] || []);
     const text = JSON.stringify(merged);
@@ -235,7 +236,7 @@ async function pushKeyFirebase(key, value) {
   let parsed;
   try { parsed = JSON.parse(value); } catch { parsed = value; }
   const arrayKeys = [KEYS.athletes, KEYS.checkins, KEYS.mental];
-  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition];
+  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition, KEYS.schedule];
   if (arrayKeys.includes(key) || mapKeys.includes(key)) {
     try {
       const snap = await fb.getDoc(fb.ref);

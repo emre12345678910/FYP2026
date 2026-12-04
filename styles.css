@@ -906,3 +906,110 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   box-shadow: inset 0 0 0 2px #0e141b;
 }
 .option-pill input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ============================ Food DB list ============================= */
+/* Two-line food buttons: name on top, average amount / serving beneath. */
+.food-db-name { display: block; font-weight: 600; color: var(--text); }
+.food-db-meta { display: block; font-size: .78rem; color: var(--muted); margin-top: 1px; }
+
+/* ============================ Schedule grid ============================ */
+/* Weekly training timetable: sticky Time column + 7 day columns, one row per
+   30-min slot. Shared by the athlete Input app (editable) and the Coach
+   Dashboard (read-only). */
+.sch-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 12px);
+  background: var(--panel);
+  margin: 10px 0;
+}
+.sch-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 620px;
+  font-size: .82rem;
+}
+.sch-table th {
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 6px 8px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.sch-table td { border: 1px solid var(--line); padding: 0; }
+.sch-time-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel-2);
+  color: var(--muted);
+  text-align: right;
+  padding: 2px 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+}
+.sch-time-col.half { color: transparent; }
+.sch-cell {
+  height: 22px;
+  min-width: 68px;
+  cursor: pointer;
+  transition: background .12s;
+  vertical-align: middle;
+}
+.sch-cell:hover { background: rgba(78,161,255,.12); }
+.sch-cell.filled { cursor: pointer; }
+.sch-cell-lbl {
+  display: block;
+  text-align: center;
+  font-size: .72rem;
+  font-weight: 600;
+  color: #0e141b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+/* Fill-type colours. */
+.sch-training { background: var(--blue); }
+.sch-gym { background: var(--green); }
+.sch-match { background: var(--accent); }
+.sch-match .sch-cell-lbl { color: #fff; }
+.sch-rest { background: var(--yellow); }
+
+/* Week navigation + tools. */
+.sch-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.sch-nav strong { color: var(--text); }
+.sch-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.sch-type-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.sch-type-btn {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.sch-type-btn.active { outline: 2px solid var(--text); outline-offset: 1px; }
+.sch-type-btn.sch-training.active { background: var(--blue); color: #0e141b; }
+.sch-type-btn.sch-gym.active { background: var(--green); color: #0e141b; }
+.sch-type-btn.sch-match.active { background: var(--accent); color: #fff; }
+.sch-type-btn.sch-rest.active { background: var(--yellow); color: #0e141b; }
+.sch-clear { margin-left: auto; }

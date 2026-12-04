@@ -435,47 +435,39 @@ export function calorieWeekChart(series) {
 //   opts.heat : { [regionKey]: 0..10 } pain level → red glow intensity.
 //   opts.selected : a region key to outline as "selected" (picker mode).
 //   opts.clickable: if true, each region blob gets data-region for click wiring.
-// A plain WHITE MUSCULAR human figure (no face) in the 100×220 coordinate
-// space. Built from filled body parts; `view` tweaks the muscle definition
-// lines (pecs/abs on the front, spine/shoulder-blades on the back).
+// A plain WHITE human body (no face) in the 100×220 coordinate space, built
+// from simple filled shapes so it always renders cleanly. `view` only tweaks
+// the light muscle-definition lines (chest/abs on front, spine on back).
 function muscularBody(view) {
-  // Outline: head, traps/shoulders, muscular arms, V-taper torso, legs.
   const body = `
-    <circle cx="50" cy="13" r="9" class="bm-body"/>
-    <path class="bm-body" d="
-      M44 22 L56 22
-      C60 22 63 25 66 28
-      C72 33 80 40 83 54
-      C84 60 82 64 78 64
-      C74 64 72 58 70 50
-      C69 58 70 70 71 82
-      C72 92 70 100 66 110
-      L60 110
-      C60 96 59 86 57 80
-      C56 96 55 108 54 118
-      C56 140 55 160 53 182
-      C52 196 51 206 50 214
-      C49 206 48 196 47 182
-      C45 160 44 140 46 118
-      C45 108 44 96 43 80
-      C41 86 40 96 40 110
-      L34 110
-      C30 100 28 92 29 82
-      C30 70 31 58 30 50
-      C28 58 26 64 22 64
-      C18 64 16 60 17 54
-      C20 40 28 33 34 28
-      C37 25 40 22 44 22 Z"/>`;
-  // Muscle definition (plain, lighter strokes; no face).
+    <!-- head + neck -->
+    <circle cx="50" cy="14" r="9" class="bm-body"/>
+    <rect x="46" y="21" width="8" height="6" class="bm-body"/>
+    <!-- shoulders + torso (tapered) -->
+    <path class="bm-body" d="M34 29 Q50 25 66 29 L63 66 Q50 70 37 66 Z"/>
+    <!-- hips/pelvis -->
+    <path class="bm-body" d="M37 64 L63 64 L61 84 Q50 88 39 84 Z"/>
+    <!-- upper arms -->
+    <rect x="27" y="30" width="8" height="34" rx="4" class="bm-body"/>
+    <rect x="65" y="30" width="8" height="34" rx="4" class="bm-body"/>
+    <!-- forearms -->
+    <rect x="23" y="60" width="7" height="30" rx="3.5" class="bm-body"/>
+    <rect x="70" y="60" width="7" height="30" rx="3.5" class="bm-body"/>
+    <!-- thighs -->
+    <rect x="40" y="84" width="9" height="56" rx="4.5" class="bm-body"/>
+    <rect x="51" y="84" width="9" height="56" rx="4.5" class="bm-body"/>
+    <!-- calves -->
+    <rect x="41" y="138" width="8" height="62" rx="4" class="bm-body"/>
+    <rect x="51" y="138" width="8" height="62" rx="4" class="bm-body"/>
+    <!-- feet -->
+    <rect x="39" y="200" width="9" height="8" rx="3" class="bm-body"/>
+    <rect x="52" y="200" width="9" height="8" rx="3" class="bm-body"/>`;
   const def = view === 'back'
-    ? `
-      <line class="bm-def" x1="50" y1="26" x2="50" y2="104"/>
-      <path class="bm-def" d="M40 36 C45 42 55 42 60 36"/>
-      <path class="bm-def" d="M38 50 C44 56 56 56 62 50"/>`
-    : `
-      <path class="bm-def" d="M40 40 C44 48 47 50 50 50 C53 50 56 48 60 40"/>
-      <line class="bm-def" x1="50" y1="52" x2="50" y2="96"/>
-      <path class="bm-def" d="M43 62 L57 62 M43 72 L57 72 M44 82 L56 82"/>`;
+    ? `<line class="bm-def" x1="50" y1="30" x2="50" y2="84"/>
+       <path class="bm-def" d="M41 38 Q50 43 59 38"/>`
+    : `<path class="bm-def" d="M41 40 Q50 47 59 40"/>
+       <line class="bm-def" x1="50" y1="48" x2="50" y2="82"/>
+       <path class="bm-def" d="M44 58 L56 58 M44 67 L56 67 M45 76 L55 76"/>`;
   return body + def;
 }
 

@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=44';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=45';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -469,65 +469,65 @@ const NUTRITION_KEY = 'eastside_fc_nutrition_v1';
 // Singapore HPB (Health Promotion Board) local-food calorie estimates (kcal
 // per standard serving). Values are rounded typical portions used for a quick
 // estimate — coaches/athletes can always log an exact kcal manually.
+// `serving` = the average amount the kcal is based on (shown like other apps,
+// e.g. "1 plate · ~450 g"). Weigh-by-gram raw items use `per100g` + `grams`.
 export const HPB_FOODS = [
   // --- Rice & mixed-rice dishes ---
-  { name: 'Steamed Chicken Rice', kcal: 600 },
-  { name: 'Roasted Chicken Rice', kcal: 610 },
-  { name: 'Cai Png (2 Veg 1 Meat)', kcal: 650 },
-  { name: 'Cai Png (3 Veg 1 Meat)', kcal: 600 },
-  { name: 'Nasi Lemak (w/ chicken wing)', kcal: 650 },
-  { name: 'Nasi Briyani (chicken)', kcal: 870 },
-  { name: 'Thunder Tea Rice', kcal: 420 },
-  { name: 'Economic Bee Hoon', kcal: 400 },
-  { name: 'Claypot Rice', kcal: 700 },
+  { name: 'Steamed Chicken Rice', kcal: 600, serving: '1 plate · ~450 g' },
+  { name: 'Roasted Chicken Rice', kcal: 610, serving: '1 plate · ~450 g' },
+  { name: 'Cai Png (2 Veg 1 Meat)', kcal: 650, serving: '1 plate · ~500 g' },
+  { name: 'Cai Png (3 Veg 1 Meat)', kcal: 600, serving: '1 plate · ~500 g' },
+  { name: 'Nasi Lemak (w/ chicken wing)', kcal: 650, serving: '1 plate · ~400 g' },
+  { name: 'Nasi Briyani (chicken)', kcal: 870, serving: '1 plate · ~500 g' },
+  { name: 'Thunder Tea Rice', kcal: 420, serving: '1 bowl · ~450 g' },
+  { name: 'Economic Bee Hoon', kcal: 400, serving: '1 plate · ~300 g' },
+  { name: 'Claypot Rice', kcal: 700, serving: '1 claypot · ~500 g' },
   // --- Noodles ---
-  { name: 'Sliced Fish Soup + Rice', kcal: 450 },
-  { name: 'Fishball Noodles (dry)', kcal: 500 },
-  { name: 'Fishball Noodle Soup', kcal: 340 },
-  { name: 'Mee Soto', kcal: 480 },
-  { name: 'Mee Rebus', kcal: 560 },
-  { name: 'Laksa', kcal: 590 },
-  { name: 'Char Kway Teow', kcal: 740 },
-  { name: 'Hokkien Mee', kcal: 630 },
-  { name: 'Wanton Mee (dry)', kcal: 410 },
-  { name: 'Ban Mian (soup)', kcal: 475 },
-  { name: 'Prawn Mee (soup)', kcal: 430 },
-  { name: 'Bak Chor Mee (dry)', kcal: 510 },
+  { name: 'Sliced Fish Soup + Rice', kcal: 450, serving: '1 bowl · ~500 g' },
+  { name: 'Fishball Noodles (dry)', kcal: 500, serving: '1 bowl · ~350 g' },
+  { name: 'Fishball Noodle Soup', kcal: 340, serving: '1 bowl · ~450 g' },
+  { name: 'Mee Soto', kcal: 480, serving: '1 bowl · ~450 g' },
+  { name: 'Mee Rebus', kcal: 560, serving: '1 plate · ~450 g' },
+  { name: 'Laksa', kcal: 590, serving: '1 bowl · ~500 g' },
+  { name: 'Char Kway Teow', kcal: 740, serving: '1 plate · ~350 g' },
+  { name: 'Hokkien Mee', kcal: 630, serving: '1 plate · ~400 g' },
+  { name: 'Wanton Mee (dry)', kcal: 410, serving: '1 bowl · ~300 g' },
+  { name: 'Ban Mian (soup)', kcal: 475, serving: '1 bowl · ~500 g' },
+  { name: 'Prawn Mee (soup)', kcal: 430, serving: '1 bowl · ~500 g' },
+  { name: 'Bak Chor Mee (dry)', kcal: 510, serving: '1 bowl · ~350 g' },
   // --- Malay / Indian ---
-  { name: 'Roti Prata (2 plain)', kcal: 340 },
-  { name: 'Chicken Rice (Hainanese set)', kcal: 607 },
-  { name: 'Mutton Soup (w/ bread)', kcal: 400 },
-  { name: 'Satay (10 sticks, chicken)', kcal: 490 },
-  { name: 'Lontong', kcal: 500 },
+  { name: 'Roti Prata (2 plain)', kcal: 340, serving: '2 pieces' },
+  { name: 'Chicken Rice (Hainanese set)', kcal: 607, serving: '1 set · ~450 g' },
+  { name: 'Mutton Soup (w/ bread)', kcal: 400, serving: '1 bowl + 2 bread' },
+  { name: 'Satay (10 sticks, chicken)', kcal: 490, serving: '10 sticks' },
+  { name: 'Lontong', kcal: 500, serving: '1 bowl · ~450 g' },
   // --- Soups & lighter mains ---
-  { name: 'Yong Tau Foo (soup, 7 pcs)', kcal: 400 },
-  { name: 'Sliced Fish Bee Hoon Soup', kcal: 370 },
-  { name: 'Porridge (chicken)', kcal: 300 },
+  { name: 'Yong Tau Foo (soup, 7 pcs)', kcal: 400, serving: '7 pieces + soup' },
+  { name: 'Sliced Fish Bee Hoon Soup', kcal: 370, serving: '1 bowl · ~500 g' },
+  { name: 'Porridge (chicken)', kcal: 300, serving: '1 bowl · ~400 g' },
   // --- Proteins & recovery ---
-  { name: 'Whey Protein Shake', kcal: 150 },
-  { name: 'Chicken Breast (150g)', kcal: 250 },
-  { name: 'Grilled Fish Fillet (150g)', kcal: 220 },
-  { name: 'Tofu (200g)', kcal: 150 },
-  { name: '2 Eggs (boiled)', kcal: 160 },
-  { name: 'Hard-boiled Egg (1)', kcal: 78 },
-  { name: 'Greek Yogurt (150g)', kcal: 130 },
-  { name: 'Peanut Butter (2 tbsp)', kcal: 190 },
+  { name: 'Whey Protein Shake', kcal: 150, serving: '1 scoop · ~30 g' },
+  { name: 'Grilled Fish Fillet', kcal: 220, serving: '1 fillet · ~150 g' },
+  { name: '2 Eggs (boiled)', kcal: 160, serving: '2 eggs' },
+  { name: 'Hard-boiled Egg (1)', kcal: 78, serving: '1 egg · ~50 g' },
+  { name: 'Greek Yogurt', kcal: 130, serving: '1 cup · ~150 g' },
+  { name: 'Peanut Butter (2 tbsp)', kcal: 190, serving: '2 tbsp · ~32 g' },
   // --- Carbs & sides ---
-  { name: 'Wholemeal Bread (2 slices)', kcal: 140 },
-  { name: 'Kaya Toast (2 slices)', kcal: 300 },
-  { name: 'White Rice (1 bowl)', kcal: 280 },
-  { name: 'Brown Rice (1 bowl)', kcal: 220 },
-  { name: 'Oats (1 bowl, cooked)', kcal: 150 },
-  { name: 'Sweet Potato (medium)', kcal: 115 },
+  { name: 'Wholemeal Bread (2 slices)', kcal: 140, serving: '2 slices' },
+  { name: 'Kaya Toast (2 slices)', kcal: 300, serving: '2 slices' },
+  { name: 'White Rice (1 bowl)', kcal: 280, serving: '1 bowl · ~200 g' },
+  { name: 'Brown Rice (1 bowl)', kcal: 220, serving: '1 bowl · ~200 g' },
+  { name: 'Oats (1 bowl, cooked)', kcal: 150, serving: '1 bowl · ~230 g' },
+  { name: 'Sweet Potato (medium)', kcal: 115, serving: '1 medium · ~130 g' },
   // --- Fruit & drinks ---
-  { name: 'Banana', kcal: 105 },
-  { name: 'Apple', kcal: 95 },
-  { name: 'Soya Bean Milk (sweet)', kcal: 130 },
-  { name: 'Teh Tarik', kcal: 180 },
-  { name: 'Kopi O (no sugar)', kcal: 10 },
-  { name: 'Milo (hot, 1 cup)', kcal: 200 },
-  { name: 'Coconut Water (1 cup)', kcal: 45 },
-  { name: 'Isotonic Drink (500ml)', kcal: 130 },
+  { name: 'Banana', kcal: 105, serving: '1 medium · ~120 g' },
+  { name: 'Apple', kcal: 95, serving: '1 medium · ~180 g' },
+  { name: 'Soya Bean Milk (sweet)', kcal: 130, serving: '1 cup · 250 ml' },
+  { name: 'Teh Tarik', kcal: 180, serving: '1 cup · 250 ml' },
+  { name: 'Kopi O (no sugar)', kcal: 10, serving: '1 cup · 200 ml' },
+  { name: 'Milo (hot, 1 cup)', kcal: 200, serving: '1 cup · 250 ml' },
+  { name: 'Coconut Water (1 cup)', kcal: 45, serving: '1 cup · 250 ml' },
+  { name: 'Isotonic Drink (500ml)', kcal: 130, serving: '1 bottle · 500 ml' },
   // --- Raw ingredients (weigh-by-gram). `per100g` = kcal per 100 g; `kcal`
   // is the default-serving estimate (100 g, or a typical portion) shown in the
   // list. When one of these is selected the estimator offers a grams input. ---
@@ -743,6 +743,63 @@ export function setManualKcal(athleteId, kcal) {
   return { ...rec };
 }
 
+/* --------------------------- Training schedule --------------------------- */
+// A weekly training timetable per athlete. Stored like hydration/nutrition:
+// key = "athleteId|YYYY-Www", value = { slots: { "<Day>|HH:MM": {label} } }.
+// Slots are 30-minute blocks. Coaches read it read-only.
+const SCHEDULE_KEY = 'eastside_fc_schedule_v1';
+
+export const SCHEDULE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// 30-minute time slots across a sensible training window (06:00 → 22:00).
+export const SCHEDULE_SLOTS = (() => {
+  const out = [];
+  for (let h = 6; h <= 22; h++) {
+    out.push(`${String(h).padStart(2, '0')}:00`);
+    if (h !== 22) out.push(`${String(h).padStart(2, '0')}:30`);
+  }
+  return out;
+})();
+
+// ISO week key for "now" (or a given date) + the Monday that starts it.
+export function scheduleWeekKey(date) {
+  return sgtWeek((date || new Date()).toISOString()).key;
+}
+export function scheduleWeekInfo(date) {
+  return sgtWeek((date || new Date()).toISOString()); // { key, label, start }
+}
+
+function getScheduleStore() {
+  const raw = localStorage.getItem(SCHEDULE_KEY);
+  return raw ? JSON.parse(raw) : {};
+}
+
+// A week's schedule for an athlete: { slots: { "Day|HH:MM": {label} } }.
+export function getScheduleWeek(athleteId, weekKey) {
+  const rec = getScheduleStore()[`${athleteId}|${weekKey}`];
+  return { slots: (rec && rec.slots) || {} };
+}
+
+// Toggle/set a 30-min slot. Pass label '' to clear it.
+export function setScheduleSlot(athleteId, weekKey, day, time, label) {
+  const store = getScheduleStore();
+  const key = `${athleteId}|${weekKey}`;
+  const rec = store[key] && store[key].slots ? store[key] : { slots: {} };
+  const slotKey = `${day}|${time}`;
+  if (label && String(label).trim()) rec.slots[slotKey] = { label: String(label).trim() };
+  else delete rec.slots[slotKey];
+  store[key] = rec;
+  persist(SCHEDULE_KEY, JSON.stringify(store));
+  return rec;
+}
+
+// Clears every slot for a week (athlete "clear week" button).
+export function clearScheduleWeek(athleteId, weekKey) {
+  const store = getScheduleStore();
+  store[`${athleteId}|${weekKey}`] = { slots: {} };
+  persist(SCHEDULE_KEY, JSON.stringify(store));
+}
+
 // Deletes an athlete and all of their associated data: check-ins, coach
 // override, and hydration records. Returns true if the athlete existed.
 export function deleteAthlete(id) {
@@ -778,6 +835,14 @@ export function deleteAthlete(id) {
   }
   if (nutChanged) persist(NUTRITION_KEY, JSON.stringify(nut));
 
+  // Remove their schedule weeks (keys are "athleteId|YYYY-Www").
+  const sch = getScheduleStore();
+  let schChanged = false;
+  for (const key of Object.keys(sch)) {
+    if (key.startsWith(id + '|')) { delete sch[key]; schChanged = true; }
+  }
+  if (schChanged) persist(SCHEDULE_KEY, JSON.stringify(sch));
+
   return true;
 }
 
@@ -801,6 +866,7 @@ export function exportData() {
       [OVERRIDE_KEY]: getOverrides(),
       [HYDRATION_KEY]: getHydrationStore(),
       [NUTRITION_KEY]: getNutritionStore(),
+      [SCHEDULE_KEY]: getScheduleStore(),
     },
   };
 }
@@ -821,6 +887,7 @@ export function importData(bundle, mode = 'replace') {
   const incomingOverrides = d[OVERRIDE_KEY] || {};
   const incomingHydration = d[HYDRATION_KEY] || {};
   const incomingNutrition = d[NUTRITION_KEY] || {};
+  const incomingSchedule = d[SCHEDULE_KEY] || {};
 
   if (mode === 'replace') {
     persist(ATHLETE_KEY, JSON.stringify(incomingAthletes));
@@ -829,6 +896,7 @@ export function importData(bundle, mode = 'replace') {
     persist(OVERRIDE_KEY, JSON.stringify(incomingOverrides));
     persist(HYDRATION_KEY, JSON.stringify(incomingHydration));
     persist(NUTRITION_KEY, JSON.stringify(incomingNutrition));
+    persist(SCHEDULE_KEY, JSON.stringify(incomingSchedule));
     return { mode, athletes: incomingAthletes.length, checkins: incomingCheckins.length };
   }
 
@@ -861,6 +929,10 @@ export function importData(bundle, mode = 'replace') {
   const nut = getNutritionStore();
   for (const [k, v] of Object.entries(incomingNutrition)) if (!nut[k]) nut[k] = v;
   persist(NUTRITION_KEY, JSON.stringify(nut));
+
+  const sch = getScheduleStore();
+  for (const [k, v] of Object.entries(incomingSchedule)) if (!sch[k]) sch[k] = v;
+  persist(SCHEDULE_KEY, JSON.stringify(sch));
 
   return { mode, athletes: addedAthletes, checkins: addedCheckins };
 }
