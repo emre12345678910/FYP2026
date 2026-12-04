@@ -447,12 +447,13 @@ function muscularBody(view) {
     <path class="bm-body" d="M34 29 Q50 25 66 29 L63 66 Q50 70 37 66 Z"/>
     <!-- hips/pelvis -->
     <path class="bm-body" d="M37 64 L63 64 L61 84 Q50 88 39 84 Z"/>
-    <!-- upper arms -->
-    <rect x="27" y="30" width="8" height="34" rx="4" class="bm-body"/>
-    <rect x="65" y="30" width="8" height="34" rx="4" class="bm-body"/>
-    <!-- forearms -->
-    <rect x="23" y="60" width="7" height="30" rx="3.5" class="bm-body"/>
-    <rect x="70" y="60" width="7" height="30" rx="3.5" class="bm-body"/>
+    <!-- left arm: one continuous shape (shoulder -> upper arm -> forearm) -->
+    <path class="bm-body" d="M34 30 Q29 31 28 37 L25 62 Q24 76 23 88 Q23 91 26 91 Q29 91 29 88 L31 63 L33 40 Q33 34 36 32 Z"/>
+    <!-- right arm: mirror of the left -->
+    <path class="bm-body" d="M66 30 Q71 31 72 37 L75 62 Q76 76 77 88 Q77 91 74 91 Q71 91 71 88 L69 63 L67 40 Q67 34 64 32 Z"/>
+    <!-- hands -->
+    <circle cx="25" cy="92" r="3.2" class="bm-body"/>
+    <circle cx="75" cy="92" r="3.2" class="bm-body"/>
     <!-- thighs -->
     <rect x="40" y="84" width="9" height="56" rx="4.5" class="bm-body"/>
     <rect x="51" y="84" width="9" height="56" rx="4.5" class="bm-body"/>
