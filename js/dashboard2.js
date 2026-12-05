@@ -10,19 +10,18 @@ import {
   calorieTargetInfo, getNutritionToday, nutritionKcalToday, calorieWeekSeries,
   getNutritionForDay, nutritionKcalForDay,
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
-  SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=55';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=55';
+} from './store.js?v=56';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=56';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=55';
+} from './charts.js?v=56';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=55';
+} from './psych.js?v=56';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -33,8 +32,6 @@ let state = {
   selectedAthlete: null, rosterFilter: 'All', selectedMentalLog: null,
   // Pain view: which body side is shown on the coach body map.
   painView: 'front',
-  // Schedule view: week offset from current week (0 = this week).
-  schedWeekOffset: 0,
 };
 
 function athleteById(id) { return getAthletes().find((a) => a.id === id); }
@@ -112,7 +109,6 @@ function render() {
       <nav class="tabs">
         <button class="tab ${state.tab === 'physio' ? 'active' : ''}" data-tab="physio">🫀 Physiological</button>
         <button class="tab ${state.tab === 'psych' ? 'active' : ''}" data-tab="psych">🧠 Psychological</button>
-        <button class="tab ${state.tab === 'schedule' ? 'active' : ''}" data-tab="schedule">📅 Schedule</button>
         <button class="tab ${state.tab === 'trends' ? 'active' : ''}" data-tab="trends">📈 Weekly Trends</button>
       </nav>
       <div class="tz">🕒 SGT (UTC+8) · ${syncBadge()}</div>
@@ -146,15 +142,6 @@ function bindShell() {
 
   root.querySelectorAll('[data-sub]').forEach((b) =>
     b.addEventListener('click', () => { state.physioSub = b.dataset.sub; render(); }));
-
-  // Schedule week navigation (read-only coach view).
-  root.querySelectorAll('[data-schedweek]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (b.dataset.schedweek === 'prev') state.schedWeekOffset -= 1;
-      else if (b.dataset.schedweek === 'next') state.schedWeekOffset += 1;
-      else state.schedWeekOffset = 0;
-      render();
-    }));
 
   // Pain body-map: Front/Back toggle + click a region/chip for details.
   root.querySelectorAll('[data-painview]').forEach((b) =>
@@ -265,11 +252,10 @@ function detail() {
       <h2>${esc(a.name)} <span class="muted small">· ${[a.combatType, a.gender, a.age != null ? a.age + 'y' : null, a.currentWeight != null ? a.currentWeight + ' kg' : null].filter(Boolean).map(esc).join(' · ')}</span></h2>
       <span class="tier big ${status.cls}">${status.icon} ${status.tier}${status.overridden ? ' ✎ override' : ''}</span>
     </div>
-    <div class="override-bar"><span class="muted small">Auto readiness: ${auto.icon} ${auto.tier} · showing ${state.tab === 'physio' ? 'Physiological' : state.tab === 'psych' ? 'Psychological' : state.tab === 'schedule' ? 'Training Schedule' : 'Weekly Trends'} data (read-only)</span></div>`;
+    <div class="override-bar"><span class="muted small">Auto readiness: ${auto.icon} ${auto.tier} · showing ${state.tab === 'physio' ? 'Physiological' : state.tab === 'psych' ? 'Psychological' : 'Weekly Trends'} data (read-only)</span></div>`;
 
   if (state.tab === 'psych') return head + psychPanel(a);
   if (state.tab === 'trends') return head + trendsPanel(a);
-  if (state.tab === 'schedule') return head + scheduleViewCoach(a);
   return head + physioPanel(a, checkins);
 }
 
@@ -950,75 +936,6 @@ function trainingPanel(a, checkins) {
         <th>SGT</th><th>Intensity</th><th>sRPE</th><th>Window</th><th>Dur</th><th>Workload</th>
       </tr></thead><tbody>${rawRows || '<tr><td colspan="6" class="muted">No training data</td></tr>'}</tbody></table></div>
     </section>`;
-}
-
-/* ---------------------------- Schedule tab ------------------------------ */
-// Read-only view of the athlete's weekly training timetable (7 days × 30-min
-// slots). Coaches can navigate weeks but cannot edit — editing lives only in
-// the athlete Input app. Each free-text label gets a stable colour by hashing
-// its text (same scheme as the athlete-side grid).
-const SCHED_PALETTE_COACH = ['sch-c1', 'sch-c2', 'sch-c3', 'sch-c4', 'sch-c5', 'sch-c6'];
-function schedLabelClsCoach(label) {
-  const s = String(label || '').trim().toLowerCase();
-  if (!s) return SCHED_PALETTE_COACH[0];
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return SCHED_PALETTE_COACH[h % SCHED_PALETTE_COACH.length];
-}
-function scheduleViewCoach(a) {
-  const d = new Date(Date.now() + state.schedWeekOffset * 7 * 86400000);
-  const info = scheduleWeekInfo(d); // { key, label, start (Mon YYYY-MM-DD) }
-  const start = new Date(info.start + 'T00:00:00Z');
-  const days = SCHEDULE_DAYS.map((name, i) => {
-    const dt = new Date(start.getTime() + i * 86400000);
-    return { name, date: `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}` };
-  });
-  const sched = getScheduleWeek(a.id, info.key);
-  const hasAny = Object.keys(sched.slots).length > 0;
-
-  const headRow = `<tr><th class="sch-time-col">Time</th>${days.map((dd) =>
-    `<th><div>${dd.name}</div><div class="muted small">${dd.date}</div></th>`).join('')}</tr>`;
-
-  const rows = SCHEDULE_SLOTS.map((time) => {
-    const cells = days.map((dd) => {
-      const slot = sched.slots[`${dd.name}|${time}`];
-      const filled = !!slot;
-      const cls = filled ? `sch-cell filled ${schedLabelClsCoach(slot.label)}` : 'sch-cell';
-      const title = filled ? ` title="${esc(slot.label)}"` : '';
-      return `<td class="${cls}"${title}>${filled ? `<span class="sch-cell-lbl">${esc(slot.label)}</span>` : ''}</td>`;
-    }).join('');
-    const showTime = time.endsWith(':00');
-    return `<tr><td class="sch-time-col ${showTime ? '' : 'half'}">${showTime ? time : ''}</td>${cells}</tr>`;
-  }).join('');
-
-  const nav = `
-    <div class="sch-nav">
-      <button type="button" class="ghost" data-schedweek="prev">← Prev</button>
-      <strong>${esc(info.label)} · week of ${esc(info.start)}</strong>
-      <button type="button" class="ghost" data-schedweek="next">Next →</button>
-      ${state.schedWeekOffset !== 0 ? '<button type="button" class="ghost" data-schedweek="0">This week</button>' : ''}
-    </div>`;
-
-  const photoBlock = sched.photo
-    ? `<div class="sch-photo-ref">
-         <div class="sch-photo-ref-head"><span class="muted small">📷 Athlete’s schedule photo (reference)</span></div>
-         <a href="${sched.photo}" target="_blank" rel="noopener" title="Open full size">
-           <img class="sch-photo-img" src="${sched.photo}" alt="Schedule photo">
-         </a>
-       </div>`
-    : '';
-
-  return `
-  <section class="panel">
-    <h3>📅 Training Schedule <span class="muted small">· read-only</span></h3>
-    ${nav}
-    ${hasAny || sched.photo ? '' : '<p class="muted small">No schedule set for this week. The athlete can add their training schedule in the Input app.</p>'}
-    ${photoBlock}
-    <div class="sch-wrap">
-      <table class="sch-table">${headRow}${rows}</table>
-    </div>
-    <p class="muted small">This is the athlete’s planned training week. The system uses the first and last marked slot of each day to know when training starts and ends.</p>
-  </section>`;
 }
 
 /* ---------------------------- Weekly Trends tab -------------------------- */

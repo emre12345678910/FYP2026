@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS, parseScheduleImage, visionImportConfigured } from './api.js?v=55';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=56';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -10,7 +10,6 @@ const MENTAL_KEY = 'eastside_fc_mental_v1';
 
 // Re-export sync helpers so controllers can wire up live updates.
 export { pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, CONFIG as API_CONFIG };
-export { parseScheduleImage, visionImportConfigured };
 
 // --- Backend write-through ---------------------------------------------------
 // Every store write goes through localStorage (the synchronous cache the UI
@@ -744,117 +743,6 @@ export function setManualKcal(athleteId, kcal) {
   return { ...rec };
 }
 
-/* --------------------------- Training schedule --------------------------- */
-// A weekly training timetable per athlete. Stored like hydration/nutrition:
-// key = "athleteId|YYYY-Www", value = { slots: { "<Day>|HH:MM": {label} } }.
-// Slots are 30-minute blocks. Coaches read it read-only.
-const SCHEDULE_KEY = 'eastside_fc_schedule_v1';
-
-export const SCHEDULE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-// 30-minute time slots across a sensible training window (06:00 → 22:00).
-export const SCHEDULE_SLOTS = (() => {
-  const out = [];
-  for (let h = 6; h <= 22; h++) {
-    out.push(`${String(h).padStart(2, '0')}:00`);
-    if (h !== 22) out.push(`${String(h).padStart(2, '0')}:30`);
-  }
-  return out;
-})();
-
-// ISO week key for "now" (or a given date) + the Monday that starts it.
-export function scheduleWeekKey(date) {
-  return sgtWeek((date || new Date()).toISOString()).key;
-}
-export function scheduleWeekInfo(date) {
-  return sgtWeek((date || new Date()).toISOString()); // { key, label, start }
-}
-
-function getScheduleStore() {
-  const raw = localStorage.getItem(SCHEDULE_KEY);
-  return raw ? JSON.parse(raw) : {};
-}
-
-// A week's schedule for an athlete:
-//   { slots: { "Day|HH:MM": {label} }, photo: <data URL|null> }
-// `photo` is an optional reference image the athlete attached for that week.
-export function getScheduleWeek(athleteId, weekKey) {
-  const rec = getScheduleStore()[`${athleteId}|${weekKey}`];
-  return { slots: (rec && rec.slots) || {}, photo: (rec && rec.photo) || null };
-}
-
-// Normalises a stored record so edits never drop the other fields (slots/photo).
-function scheduleRecord(store, key) {
-  const rec = store[key];
-  return rec && typeof rec === 'object' ? { slots: rec.slots || {}, photo: rec.photo || null } : { slots: {}, photo: null };
-}
-
-// Toggle/set a 30-min slot. Pass label '' to clear it. Preserves the photo.
-export function setScheduleSlot(athleteId, weekKey, day, time, label) {
-  const store = getScheduleStore();
-  const key = `${athleteId}|${weekKey}`;
-  const rec = scheduleRecord(store, key);
-  const slotKey = `${day}|${time}`;
-  if (label && String(label).trim()) rec.slots[slotKey] = { label: String(label).trim() };
-  else delete rec.slots[slotKey];
-  store[key] = rec;
-  persist(SCHEDULE_KEY, JSON.stringify(store));
-  return rec;
-}
-
-// Clears every slot for a week (athlete "clear week" button). Keeps the photo.
-export function clearScheduleWeek(athleteId, weekKey) {
-  const store = getScheduleStore();
-  const key = `${athleteId}|${weekKey}`;
-  const rec = scheduleRecord(store, key);
-  rec.slots = {};
-  store[key] = rec;
-  persist(SCHEDULE_KEY, JSON.stringify(store));
-}
-
-// Attach (or clear) the reference photo for a week. Pass '' / null to remove.
-// `dataUrl` is a (downscaled) image data URL produced on the client.
-export function setSchedulePhoto(athleteId, weekKey, dataUrl) {
-  const store = getScheduleStore();
-  const key = `${athleteId}|${weekKey}`;
-  const rec = scheduleRecord(store, key);
-  rec.photo = dataUrl ? String(dataUrl) : null;
-  store[key] = rec;
-  persist(SCHEDULE_KEY, JSON.stringify(store));
-  return rec;
-}
-
-// Bulk-apply a list of blocks to a week in ONE write (used by photo import).
-// Each block: { day, startTime, endTime, label }. Every 30-min slot from
-// startTime (inclusive) to endTime (exclusive) is set to `label`. Slots that
-// fall outside SCHEDULE_SLOTS or carry an unknown day are skipped. Pass
-// replace=true to clear the week first. Returns the number of slots written.
-export function applyScheduleBlocks(athleteId, weekKey, blocks, replace = false) {
-  const store = getScheduleStore();
-  const key = `${athleteId}|${weekKey}`;
-  const rec = scheduleRecord(store, key); // keeps the photo
-  if (replace) rec.slots = {};
-  let written = 0;
-  for (const b of (blocks || [])) {
-    if (!b || !b.label || !String(b.label).trim()) continue;
-    const day = String(b.day || '').slice(0, 3);
-    const day3 = SCHEDULE_DAYS.find((d) => d.toLowerCase() === day.toLowerCase());
-    if (!day3) continue;
-    const startIdx = SCHEDULE_SLOTS.indexOf(String(b.startTime));
-    if (startIdx < 0) continue;
-    // endTime exclusive; if missing or invalid, fill just the single start slot.
-    let endIdx = SCHEDULE_SLOTS.indexOf(String(b.endTime));
-    if (endIdx < 0 || endIdx <= startIdx) endIdx = startIdx + 1;
-    for (let i = startIdx; i < endIdx; i++) {
-      rec.slots[`${day3}|${SCHEDULE_SLOTS[i]}`] = { label: String(b.label).trim() };
-      written++;
-    }
-  }
-  store[key] = rec;
-  persist(SCHEDULE_KEY, JSON.stringify(store));
-  return written;
-}
-
 // Deletes an athlete and all of their associated data: check-ins, coach
 // override, and hydration records. Returns true if the athlete existed.
 export function deleteAthlete(id) {
@@ -890,14 +778,6 @@ export function deleteAthlete(id) {
   }
   if (nutChanged) persist(NUTRITION_KEY, JSON.stringify(nut));
 
-  // Remove their schedule weeks (keys are "athleteId|YYYY-Www").
-  const sch = getScheduleStore();
-  let schChanged = false;
-  for (const key of Object.keys(sch)) {
-    if (key.startsWith(id + '|')) { delete sch[key]; schChanged = true; }
-  }
-  if (schChanged) persist(SCHEDULE_KEY, JSON.stringify(sch));
-
   return true;
 }
 
@@ -921,7 +801,6 @@ export function exportData() {
       [OVERRIDE_KEY]: getOverrides(),
       [HYDRATION_KEY]: getHydrationStore(),
       [NUTRITION_KEY]: getNutritionStore(),
-      [SCHEDULE_KEY]: getScheduleStore(),
     },
   };
 }
@@ -942,7 +821,6 @@ export function importData(bundle, mode = 'replace') {
   const incomingOverrides = d[OVERRIDE_KEY] || {};
   const incomingHydration = d[HYDRATION_KEY] || {};
   const incomingNutrition = d[NUTRITION_KEY] || {};
-  const incomingSchedule = d[SCHEDULE_KEY] || {};
 
   if (mode === 'replace') {
     persist(ATHLETE_KEY, JSON.stringify(incomingAthletes));
@@ -951,7 +829,6 @@ export function importData(bundle, mode = 'replace') {
     persist(OVERRIDE_KEY, JSON.stringify(incomingOverrides));
     persist(HYDRATION_KEY, JSON.stringify(incomingHydration));
     persist(NUTRITION_KEY, JSON.stringify(incomingNutrition));
-    persist(SCHEDULE_KEY, JSON.stringify(incomingSchedule));
     return { mode, athletes: incomingAthletes.length, checkins: incomingCheckins.length };
   }
 
@@ -984,10 +861,6 @@ export function importData(bundle, mode = 'replace') {
   const nut = getNutritionStore();
   for (const [k, v] of Object.entries(incomingNutrition)) if (!nut[k]) nut[k] = v;
   persist(NUTRITION_KEY, JSON.stringify(nut));
-
-  const sch = getScheduleStore();
-  for (const [k, v] of Object.entries(incomingSchedule)) if (!sch[k]) sch[k] = v;
-  persist(SCHEDULE_KEY, JSON.stringify(sch));
 
   return { mode, athletes: addedAthletes, checkins: addedCheckins };
 }

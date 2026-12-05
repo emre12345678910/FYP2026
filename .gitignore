@@ -14,9 +14,3 @@ Thumbs.db
 
 # Local prototype server runtime data (per-machine, not shared via git)
 server/data.json
-
-# Firebase Cloud Functions local artifacts
-functions/node_modules/
-.firebase/
-firebase-debug.log
-ui-debug.log
