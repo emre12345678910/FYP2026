@@ -620,6 +620,25 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .dl-change-val { font-size: 16px; font-weight: 800; }
 .dl-change-val.up { color: var(--green); }
 .dl-change-val.down { color: var(--red); }
+
+/* Body-mass slider + numeric readout + +/- steppers */
+.mass-field { gap: 10px; }
+.mass-readout { display: flex; align-items: baseline; gap: 8px; }
+.mass-number {
+  width: 120px; font-size: 22px !important; font-weight: 800; text-align: center;
+  padding: 8px 10px !important;
+}
+.mass-unit { font-size: 15px; color: var(--muted); font-weight: 700; }
+.mass-slider { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 2px 0; }
+.mass-steppers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mass-step {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 0; font-size: 15px; font-weight: 700; cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.mass-step:hover { border-color: var(--accent); background: rgba(230,57,70,.12); }
+.mass-step:active { transform: translateY(1px); }
+
 .dl-total-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; }
 .dl-card-actions { display: flex; align-items: center; gap: 12px; }
 .sleep-or { text-align: center; }
