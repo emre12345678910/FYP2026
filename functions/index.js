@@ -84,7 +84,10 @@ exports.parseSchedule = onRequest(
       const base64 = m[2];
 
       const genAI = new GoogleGenerativeAI(GEMINI_API_KEY.value());
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      // Fast, multimodal, generally-available model. Swap to another Gemini
+      // model name here if you prefer (e.g. 'gemini-2.0-flash-lite' for lower
+      // cost, or a newer flash model as they ship).
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
       const prompt = [
         'You are reading a photo of a weekly training schedule for an athlete.',
