@@ -1106,3 +1106,122 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   border: 1px solid var(--line);
   cursor: zoom-in;
 }
+
+
+/* =======================================================================
+   MOBILE LAYOUT  (phone-first polish)
+   The app is used mainly on phones. These rules restack the header, widen
+   tap targets, collapse every multi-column grid to a single column, and keep
+   headings/body text readable on a ~360px screen. Desktop rules above are
+   left untouched; everything here only applies at narrow widths.
+   ===================================================================== */
+@media (max-width: 640px) {
+  :root { font-size: 16px; }                 /* slightly larger base text on phones */
+
+  /* ---- Header: a clean vertical stack instead of a cramped wrap ---- */
+  .topbar {
+    gap: 10px;
+    padding: 12px 14px;
+    position: static;                        /* don't eat vertical space on small screens */
+  }
+  .brand { gap: 10px; }
+  .brand .logo { font-size: 26px; }
+  .brand h1 { font-size: 19px; }
+
+  /* Tabs: full-width, wrap to a tidy grid, bigger touch targets */
+  .tabs {
+    margin-left: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .tab {
+    padding: 11px 10px;
+    font-size: 14px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .tz { margin-left: 0; width: 100%; }
+
+  /* Athlete picker + data actions: full width, no overflow */
+  .athlete-picker-top { width: 100%; gap: 8px; }
+  .athlete-picker-top select { flex: 1 1 auto; max-width: none; }
+  .data-actions { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .data-actions .ghost { flex: 1 1 auto; text-align: center; }
+
+  /* ---- Page padding: reclaim horizontal space ---- */
+  main { padding: 14px 12px 60px; }
+  .panel { padding: 14px 14px; border-radius: 10px; }
+
+  /* ---- Headings stay prominent but fit the viewport ---- */
+  .daily-log-head { flex-direction: column; gap: 6px; }
+  .daily-title { font-size: 24px; }
+  .daily-title-sub { font-size: 16px; }
+  h2 { font-size: 18px; }
+
+  /* ---- Collapse every multi-column grid to one column ---- */
+  .dl-grid,
+  .form-grid,
+  .charts,
+  .detail-cols,
+  .coach-grid,
+  .body-mass-row,
+  .psych-summary,
+  .hist-summary { grid-template-columns: 1fr !important; }
+
+  .dl-two,
+  .dl-change-row,
+  .dl-row-fields { grid-template-columns: 1fr 1fr; }   /* keep simple pairs side-by-side */
+
+  /* Charts: let the auto-fit minimum shrink so SVGs never overflow */
+  .charts { gap: 12px; }
+  .chart-card { min-width: 0; overflow: hidden; }
+  .chart, svg.chart { width: 100%; height: auto; }
+
+  /* Roster: stop it sticking (it would cover content when scrolling) */
+  .roster { position: static; top: auto; }
+
+  /* ---- Pain map + schedule: single column, map sized for phones ---- */
+  .pain-map-row,
+  .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
+  .bodymap { max-width: 200px; }
+
+  /* Schedule grid is wide by nature — let it scroll horizontally cleanly */
+  .sch-wrap { -webkit-overflow-scrolling: touch; }
+  .sch-table { min-width: 560px; }
+  .sch-tools { flex-direction: column; align-items: stretch; }
+  .sch-tools-btns { width: 100%; }
+  .sch-tools-btns .ghost { flex: 1 1 auto; text-align: center; }
+
+  /* ---- Bigger, finger-friendly controls ---- */
+  .primary { width: 100%; padding: 14px 20px; font-size: 16px; }
+  .form-actions { flex-direction: column; align-items: stretch; gap: 10px; }
+  .dl-card-actions { flex-wrap: wrap; }
+  .mass-number { width: 100%; }
+  .mass-readout { justify-content: center; }
+  .mass-step { padding: 13px 0; font-size: 16px; }   /* easy to tap */
+  input, select, textarea { font-size: 16px; }       /* 16px stops iOS auto-zoom on focus */
+
+  /* ---- Tables: readable, allow wrapping where sensible ---- */
+  .data-table { font-size: 13px; }
+  .data-table th, .data-table td { padding: 7px 8px; }
+
+  /* ---- Modals: use the full screen comfortably ---- */
+  .modal-overlay { padding: 10px; align-items: flex-start; }
+  .modal { max-height: 94vh; padding: 16px; }
+
+  /* Calorie goal banner: keep the big number from overflowing */
+  .cal-goal-banner-value { font-size: 28px; }
+}
+
+/* Extra-small phones: drop the simple pairs to one column too */
+@media (max-width: 400px) {
+  .dl-two,
+  .dl-change-row { grid-template-columns: 1fr; }
+  .mass-steppers { gap: 6px; }
+  .mass-step { font-size: 15px; padding: 12px 0; }
+  .brand h1 { font-size: 18px; }
+  .daily-title { font-size: 22px; }
+}
