@@ -962,159 +962,197 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 
 
 /* =======================================================================
-   MOBILE LAYOUT  (phone-first polish)
-   The app is used mainly on phones. These rules restack the header, widen
-   tap targets, collapse every multi-column grid to a single column, and keep
-   headings/body text readable on a ~360px screen. Desktop rules above are
-   left untouched; everything here only applies at narrow widths.
+   MOBILE REDESIGN  —  phone-first (<= 640px)
+   This app is used mainly on phones. One consolidated block that:
+     • raises every small fixed-px text size to a readable floor,
+     • restacks the header into a clean, non-sticky column,
+     • collapses every multi-column grid / crowded flex row to full width,
+     • makes inputs, sliders and buttons full-width with big tap targets,
+     • keeps wide tables scrollable without breaking the page.
+   Desktop rules above are untouched.
    ===================================================================== */
 @media (max-width: 640px) {
-  :root { font-size: 16px; }                 /* slightly larger base text on phones */
 
-  /* ---- Header: a clean vertical stack instead of a cramped wrap ---- */
+  /* ------------------------------------------------------------------ *
+   * 1. Base size + readable text
+   * ------------------------------------------------------------------ */
+  :root { font-size: 17px; }                 /* lifts all rem-based text */
+
+  /* Raise the common small fixed-px text groups so nothing is tiny.    */
+  .small, .muted.small, .hint,
+  .dl-field, .dl-field-label, .daily-sub,
+  .card-meta, .card-foot, .stat-k, .hist-stat-k,
+  .sleep-hours-label, .sweat-label,
+  .psych-kpi .kpi-label, .psych-kpi .kpi-sub,
+  .brand p, .tz,
+  .pill, .tier, .badge, .region-chip, .option-pill,
+  .subtab, .q-opt-word, .q-text, .q-group-title,
+  .q-scale-legend, .q-prompt,
+  .hist-link, .link-del, .link-btn, .injury-more-link,
+  .filter-btn, .ov-btn, .bm-view-btn,
+  .cal-slider-label, .cal-unit, .cal-balance .tier,
+  .food-db-item, .food-db-meta, .food-item-note, .food-item-kcal,
+  .alert, .override-label { font-size: 14.5px; }
+
+  /* Tables: readable + stop iOS zoom; they still scroll in .table-wrap. */
+  .data-table { font-size: 14px; }
+  .data-table th, .data-table td { padding: 8px 9px; }
+
+  input, select, textarea { font-size: 16px; }  /* 16px = no iOS focus-zoom */
+
+  /* ------------------------------------------------------------------ *
+   * 2. Header — clean vertical stack, NOT sticky (it covered content)
+   * ------------------------------------------------------------------ */
   .topbar {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
     gap: 10px;
     padding: 12px 14px;
-    position: static;                        /* don't eat vertical space on small screens */
   }
   .brand { gap: 10px; }
-  .brand .logo { font-size: 26px; }
-  .brand h1 { font-size: 19px; }
+  .brand .logo { font-size: 28px; }
+  .brand h1 { font-size: 20px; }
 
-  /* Tabs: full-width, wrap to a tidy grid, bigger touch targets */
   .tabs {
     margin-left: 0;
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
-  .tab {
-    padding: 11px 10px;
-    font-size: 14px;
-    text-align: center;
-    width: 100%;
-  }
+  .tabs .tab { width: 100%; text-align: center; padding: 12px 8px; font-size: 14.5px; }
 
-  .tz { margin-left: 0; width: 100%; }
+  .tz { margin-left: 0; width: 100%; order: 5; }
 
-  /* Athlete picker + data actions: full width, no overflow */
   .athlete-picker-top { width: 100%; gap: 8px; }
   .athlete-picker-top select { flex: 1 1 auto; max-width: none; }
+
   .data-actions { width: 100%; flex-wrap: wrap; gap: 8px; }
-  .data-actions .ghost { flex: 1 1 auto; text-align: center; }
+  .data-actions .ghost { flex: 1 1 auto; text-align: center; padding: 10px 8px; }
 
-  /* ---- Page padding: reclaim horizontal space ---- */
-  main { padding: 14px 12px 60px; }
+  /* ------------------------------------------------------------------ *
+   * 3. Page + panel padding (reclaim width)
+   * ------------------------------------------------------------------ */
+  main { padding: 14px 12px 64px; }
   .panel { padding: 14px 14px; border-radius: 10px; }
-
-  /* ---- Headings stay prominent but fit the viewport ---- */
-  .daily-log-head { flex-direction: column; gap: 6px; }
+  .daily-log-head { flex-direction: column; align-items: stretch; gap: 10px; }
   .daily-title { font-size: 24px; }
-  .daily-title-sub { font-size: 16px; }
-  h2 { font-size: 18px; }
+  .daily-title-sub { font-size: 15px; }
+  .save-log-btn { width: 100%; }
+  h2 { font-size: 19px; }
 
-  /* ---- Collapse every multi-column grid to one column ---- */
+  /* ------------------------------------------------------------------ *
+   * 4. Collapse EVERY multi-column grid to one column
+   * ------------------------------------------------------------------ */
   .dl-grid,
   .form-grid,
   .charts,
-  .detail-cols,
   .coach-grid,
+  .detail-cols,
   .body-mass-row,
   .psych-summary,
-  .hist-summary { grid-template-columns: 1fr !important; }
-
+  .hist-summary,
+  .nutri-cols,
   .dl-two,
   .dl-change-row,
-  .dl-row-fields { grid-template-columns: 1fr 1fr; }   /* keep simple pairs side-by-side */
+  .dl-row-fields,
+  .bm-top,
+  .pain-map-row,
+  .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
 
-  /* Charts: let the auto-fit minimum shrink so SVGs never overflow */
+  /* Charts never overflow the card */
   .charts { gap: 12px; }
   .chart-card { min-width: 0; overflow: hidden; }
   .chart, svg.chart { width: 100%; height: auto; }
 
-  /* Roster: stop it sticking (it would cover content when scrolling) */
-  .roster { position: static; top: auto; }
+  /* Roster / alerts / detail-head: don't stick, don't crowd */
+  .roster, .alerts-pane { position: static; top: auto; }
+  .detail-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 
-  /* ---- Pain map: single column, map sized for phones ---- */
-  .pain-map-row,
-  .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
-  .bodymap { max-width: 200px; }
+  /* ------------------------------------------------------------------ *
+   * 5. Full-width inputs + controls (kill fixed widths on mobile)
+   * ------------------------------------------------------------------ */
+  .mass-number,
+  .cal-manual-num,
+  .cal-target-num,
+  .food-kcal-input,
+  .grams-input input,
+  .hydration-controls .bottle-cap input,
+  .bottle-cap input { width: 100% !important; }
 
-  /* ---- Bigger, finger-friendly controls ---- */
+  .mass-readout { justify-content: stretch; }
+  .mass-number { text-align: center; }
+  .mass-step { padding: 14px 0; font-size: 16px; }   /* big tap targets */
+  .mass-steppers { gap: 8px; }
+
+  /* Calorie panel rows stack */
+  .cal-slider-row { flex-wrap: wrap; }
+  .cal-slider { flex: 1 1 100%; }
+  .cal-goal-edit { gap: 8px; }
+  .cal-head { gap: 8px; }
+  .cal-big { font-size: 34px; }
+  .cal-goal-banner-value { font-size: 28px; margin-left: 0; }
+
+  /* Food add row: note on its own line, kcal + Add share a row */
+  .food-add-row { grid-template-columns: 1fr auto; }
+  .food-note-input { grid-column: 1 / -1; }
+
+  /* Hydration + sleep controls stack */
+  .hydration-controls { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hydration-controls .bottle-cap { flex: 1 1 auto; }
+  .bottle-btn.primary { width: 100%; min-width: 0; }
+  .dl-card-actions { flex-wrap: wrap; }
+  .time-row { display: flex; gap: 6px; }
+  .time-row input { flex: 1 1 auto; }
+
+  /* Primary actions span the width */
   .primary { width: 100%; padding: 14px 20px; font-size: 16px; }
   .form-actions { flex-direction: column; align-items: stretch; gap: 10px; }
-  .dl-card-actions { flex-wrap: wrap; }
-  .mass-number { width: 100%; }
-  .mass-readout { justify-content: center; }
-  .mass-step { padding: 13px 0; font-size: 16px; }   /* easy to tap */
-  input, select, textarea { font-size: 16px; }       /* 16px stops iOS auto-zoom on focus */
 
-  /* ---- Tables: readable, allow wrapping where sensible ---- */
-  .data-table { font-size: 13px; }
-  .data-table th, .data-table td { padding: 7px 8px; }
+  /* ------------------------------------------------------------------ *
+   * 6. Injury / body map + pills + subtabs
+   * ------------------------------------------------------------------ */
+  .bodymap { max-width: 200px; }
+  .bm-view-btn { padding: 8px 18px; }
+  .subtabs { flex-wrap: wrap; gap: 8px; }
+  .subtab { padding: 10px 16px; }
+  .option-pill { padding: 10px 14px; }       /* easier to tap */
+  .region-chip { padding: 8px 12px; }
+  .injury-callout-list li { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .injury-more-link { width: 100%; text-align: center; padding: 10px; }
 
-  /* ---- Modals: use the full screen comfortably ---- */
-  .modal-overlay { padding: 10px; align-items: flex-start; }
-  .modal { max-height: 94vh; padding: 16px; }
+  /* Insight rows: label above value */
+  .insight-row { grid-template-columns: 1fr; gap: 4px; }
+  .insight-box { padding: 16px 16px; }
 
-  /* Calorie goal banner: keep the big number from overflowing */
-  .cal-goal-banner-value { font-size: 28px; }
+  /* Override bar wraps cleanly */
+  .override-bar { gap: 8px; }
+  .override-label { margin-left: 0; width: 100%; }
+  .override-btns { width: 100%; }
+  .ov-btn { flex: 1 1 auto; text-align: center; }
+
+  /* ------------------------------------------------------------------ *
+   * 7. Mental-log questionnaire: stack each item, full-width options
+   * ------------------------------------------------------------------ */
+  .q-item { flex-direction: column; align-items: stretch; gap: 8px; }
+  .q-scale { gap: 8px; }
+  .q-scale.worded .q-opt { width: auto; flex: 1 1 64px; min-height: 48px; }
+  .q-scale.numeric .q-opt { width: 40px; height: 40px; }
+
+  /* ------------------------------------------------------------------ *
+   * 8. Modals use nearly the whole screen
+   * ------------------------------------------------------------------ */
+  .modal-overlay { padding: 8px; align-items: flex-start; }
+  .modal { max-height: 95vh; padding: 16px; }
+  .modal-head h2 { font-size: 18px; }
 }
 
-/* Extra-small phones: drop the simple pairs to one column too */
-@media (max-width: 400px) {
-  .dl-two,
-  .dl-change-row { grid-template-columns: 1fr; }
-  .mass-steppers { gap: 6px; }
+/* Extra-small phones (<= 380px): give the tab grid one column so labels fit */
+@media (max-width: 380px) {
+  .tabs { grid-template-columns: 1fr; }
+  .mass-steppers { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .mass-step { font-size: 15px; padding: 12px 0; }
-  .brand h1 { font-size: 18px; }
+  .brand h1 { font-size: 19px; }
   .daily-title { font-size: 22px; }
-}
-
-
-/* =======================================================================
-   MOBILE TEXT READABILITY
-   Most of the UI uses fixed 10–13px font sizes, which are too small to read
-   on a phone (the base-font bump can't touch fixed px). Raise the readable
-   text groups to comfortable floors on phones. Layout-only and SVG chart
-   text (fill:) are intentionally left alone.
-   ===================================================================== */
-@media (max-width: 640px) {
-  /* Small helper / caption text */
-  .small, .muted.small, .hint { font-size: 13.5px; }
-
-  /* Field + section labels */
-  .dl-field { font-size: 13px; }
-  .dl-field-label,
-  .daily-sub,
-  .stat-k, .hist-stat-k,
-  .sleep-hours-label, .sweat-label,
-  .psych-kpi .kpi-label, .psych-kpi .kpi-sub,
-  .brand p, .tz,
-  .card-meta, .card-foot { font-size: 13px; }
-
-  /* Pills / tiers / badges / chips — bump for legibility + tap size */
-  .pill, .tier, .badge,
-  .region-chip, .option-pill,
-  .subtab, .q-opt-word { font-size: 13px; }
-
-  /* Small links / inline actions */
-  .hist-link, .link-del, .link-btn, .injury-more-link { font-size: 13px; }
-
-  /* Tables a touch larger */
-  .data-table { font-size: 14px; }
-
-  /* Ghost / small buttons that carried 12px */
-  .data-actions .ghost,
-  .athlete-picker-top .ghost,
-  .athlete-picker-top .danger,
-  .sleep-now, .train-now,
-  .cal-goal-reset { font-size: 14px; }
-
-  /* Scale legends / prompts in the mental-log questionnaires */
-  .q-scale-legend, .q-prompt, .q-text, .q-group-title { font-size: 14px; }
-
-  /* Calorie slider caption */
-  .cal-slider-label { font-size: 14px; }
 }
