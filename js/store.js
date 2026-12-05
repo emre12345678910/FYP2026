@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS, parseScheduleImage, visionImportConfigured } from './api.js?v=48';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS, parseScheduleImage, visionImportConfigured } from './api.js?v=49';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -775,17 +775,25 @@ function getScheduleStore() {
   return raw ? JSON.parse(raw) : {};
 }
 
-// A week's schedule for an athlete: { slots: { "Day|HH:MM": {label} } }.
+// A week's schedule for an athlete:
+//   { slots: { "Day|HH:MM": {label} }, photo: <data URL|null> }
+// `photo` is an optional reference image the athlete attached for that week.
 export function getScheduleWeek(athleteId, weekKey) {
   const rec = getScheduleStore()[`${athleteId}|${weekKey}`];
-  return { slots: (rec && rec.slots) || {} };
+  return { slots: (rec && rec.slots) || {}, photo: (rec && rec.photo) || null };
 }
 
-// Toggle/set a 30-min slot. Pass label '' to clear it.
+// Normalises a stored record so edits never drop the other fields (slots/photo).
+function scheduleRecord(store, key) {
+  const rec = store[key];
+  return rec && typeof rec === 'object' ? { slots: rec.slots || {}, photo: rec.photo || null } : { slots: {}, photo: null };
+}
+
+// Toggle/set a 30-min slot. Pass label '' to clear it. Preserves the photo.
 export function setScheduleSlot(athleteId, weekKey, day, time, label) {
   const store = getScheduleStore();
   const key = `${athleteId}|${weekKey}`;
-  const rec = store[key] && store[key].slots ? store[key] : { slots: {} };
+  const rec = scheduleRecord(store, key);
   const slotKey = `${day}|${time}`;
   if (label && String(label).trim()) rec.slots[slotKey] = { label: String(label).trim() };
   else delete rec.slots[slotKey];
@@ -794,11 +802,26 @@ export function setScheduleSlot(athleteId, weekKey, day, time, label) {
   return rec;
 }
 
-// Clears every slot for a week (athlete "clear week" button).
+// Clears every slot for a week (athlete "clear week" button). Keeps the photo.
 export function clearScheduleWeek(athleteId, weekKey) {
   const store = getScheduleStore();
-  store[`${athleteId}|${weekKey}`] = { slots: {} };
+  const key = `${athleteId}|${weekKey}`;
+  const rec = scheduleRecord(store, key);
+  rec.slots = {};
+  store[key] = rec;
   persist(SCHEDULE_KEY, JSON.stringify(store));
+}
+
+// Attach (or clear) the reference photo for a week. Pass '' / null to remove.
+// `dataUrl` is a (downscaled) image data URL produced on the client.
+export function setSchedulePhoto(athleteId, weekKey, dataUrl) {
+  const store = getScheduleStore();
+  const key = `${athleteId}|${weekKey}`;
+  const rec = scheduleRecord(store, key);
+  rec.photo = dataUrl ? String(dataUrl) : null;
+  store[key] = rec;
+  persist(SCHEDULE_KEY, JSON.stringify(store));
+  return rec;
 }
 
 // Bulk-apply a list of blocks to a week in ONE write (used by photo import).
@@ -809,7 +832,8 @@ export function clearScheduleWeek(athleteId, weekKey) {
 export function applyScheduleBlocks(athleteId, weekKey, blocks, replace = false) {
   const store = getScheduleStore();
   const key = `${athleteId}|${weekKey}`;
-  const rec = (!replace && store[key] && store[key].slots) ? store[key] : { slots: {} };
+  const rec = scheduleRecord(store, key); // keeps the photo
+  if (replace) rec.slots = {};
   let written = 0;
   for (const b of (blocks || [])) {
     if (!b || !b.label || !String(b.label).trim()) continue;

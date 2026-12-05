@@ -1062,3 +1062,28 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   font-size: 1rem;
   padding: 0 4px;
 }
+
+/* Attached schedule reference photo (athlete adds it; coach sees it too). */
+.sch-photo-ref {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: var(--radius, 12px);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.sch-photo-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.sch-photo-img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  cursor: zoom-in;
+}
