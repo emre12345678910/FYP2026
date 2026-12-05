@@ -474,23 +474,31 @@ function muscularBody(view) {
 
 export function bodyMap(regions, opts = {}) {
   const heat = opts.heat || {};
+  const injured = opts.injured || {}; // { regionKey: true } → solid red injury marker
   const selected = opts.selected || null;
   const clickable = !!opts.clickable;
   const view = opts.view || 'front';
 
-  // Red glow for a pain level 0..10.
+  // Red glow for a pain level 0..10; a distinct SOLID red marker for an injury.
   const blobs = regions.map((r) => {
     const lvl = heat[r.key];
     const painted = lvl != null && lvl > 0;
+    const isInjured = !!injured[r.key];
     const opacity = painted ? Math.min(0.85, 0.25 + (lvl / 10) * 0.6) : 0;
     const sel = r.key === selected;
-    const cls = `bm-region${painted ? ' hot' : ''}${sel ? ' sel' : ''}${clickable ? ' clickable' : ''}`;
-    const tip = `${r.name}${lvl != null ? ` — pain ${lvl}/10` : ''}`;
+    const cls = `bm-region${painted ? ' hot' : ''}${isInjured ? ' injured' : ''}${sel ? ' sel' : ''}${clickable ? ' clickable' : ''}`;
+    const tip = `${r.name}${isInjured ? ' — injury reported' : ''}${lvl != null ? ` · pain ${lvl}/10` : ''}`;
+    // Pain glow underneath; an injured area gets a bold filled red marker +
+    // outer ring on top so it stands out as an injury, not just soreness.
     const glow = painted
       ? `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx + 4}" ry="${r.ry + 4}" fill="#ff3b30" opacity="${opacity}"/>`
       : '';
+    const injuryMark = isInjured
+      ? `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx + 5}" ry="${r.ry + 5}" class="bm-injury-ring"/>`
+        + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="bm-injury-fill"/>`
+      : '';
     // data-tip drives a fast custom tooltip (wired in the controllers).
-    return glow + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="${cls}" `
+    return glow + injuryMark + `<ellipse cx="${r.cx}" cy="${r.cy}" rx="${r.rx}" ry="${r.ry}" class="${cls}" `
       + `${clickable ? `data-region="${r.key}"` : ''} data-tip="${tip.replace(/"/g, '&quot;')}"></ellipse>`;
   }).join('');
 
