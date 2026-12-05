@@ -19,9 +19,9 @@ import {
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
   applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
-} from './store.js?v=50';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=50';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=50';
+} from './store.js?v=51';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=51';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=51';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -221,9 +221,20 @@ function dailyLog(a) {
       <!-- Body Mass -->
       <section class="dl-card">
         <div class="dl-card-head"><h3>Body Mass</h3><a href="#" class="hist-link" data-history="bodymass">History</a></div>
-        <label class="dl-field">Current Weight
-          <input type="number" step="0.1" name="body_mass_kg" id="body-mass-input" placeholder="e.g. 72.5">
-        </label>
+        <div class="dl-field mass-field">
+          <span class="dl-field-label">Current Weight (kg)</span>
+          <div class="mass-readout">
+            <input type="number" step="0.1" min="30" max="150" name="body_mass_kg" id="body-mass-input" class="mass-number" placeholder="e.g. 72.5">
+            <span class="mass-unit">kg</span>
+          </div>
+          <input type="range" min="30" max="150" step="0.1" id="body-mass-slider" class="mass-slider" value="${prevMass != null ? prevMass : 70}" aria-label="Body mass in kilograms">
+          <div class="mass-steppers">
+            <button type="button" class="mass-step" data-massdelta="-0.5">−0.5</button>
+            <button type="button" class="mass-step" data-massdelta="-0.1">−0.1</button>
+            <button type="button" class="mass-step" data-massdelta="0.1">+0.1</button>
+            <button type="button" class="mass-step" data-massdelta="0.5">+0.5</button>
+          </div>
+        </div>
         <div class="dl-field-static">
           <span class="dl-field-label">Previous Weight</span>
           <span class="dl-field-value" id="prev-weight">${prevMass != null ? prevMass + ' kg' : '—'}</span>
@@ -1480,11 +1491,18 @@ function bindDaily(a) {
   const bodyMassInput = root.querySelector('#body-mass-input');
   if (bodyMassInput) {
     const prev = lastBodyMass(a.id);
+    const slider = root.querySelector('#body-mass-slider');
     const changeEl = root.querySelector('#mass-change');
     const pctEl = root.querySelector('#mass-change-pct');
-    bodyMassInput.addEventListener('input', () => {
+    const MIN = 30, MAX = 150;
+    const clamp = (v) => Math.min(MAX, Math.max(MIN, v));
+    // Round to 0.1 to avoid floating-point drift from the +/- buttons.
+    const round1 = (v) => Math.round(v * 10) / 10;
+
+    // Recompute the change / % change readout from the current number value.
+    const recalc = () => {
       const cur = bodyMassInput.value !== '' ? Number(bodyMassInput.value) : null;
-      if (cur == null || prev == null) {
+      if (cur == null || Number.isNaN(cur) || prev == null) {
         changeEl.textContent = '—'; pctEl.textContent = '—';
         changeEl.className = 'dl-change-val'; pctEl.className = 'dl-change-val';
         return;
@@ -1496,7 +1514,34 @@ function bindDaily(a) {
       pctEl.textContent = `${sign}${pct}%`;
       const cls = 'dl-change-val ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
       changeEl.className = cls; pctEl.className = cls;
+    };
+
+    // Push a value into both the number box and the slider, then recompute.
+    const setValue = (v) => {
+      const val = round1(clamp(v));
+      bodyMassInput.value = val;
+      if (slider) slider.value = val;
+      recalc();
+    };
+
+    // Typing in the number box moves the slider (only when it's a real number).
+    bodyMassInput.addEventListener('input', () => {
+      const v = bodyMassInput.value;
+      if (v !== '' && !Number.isNaN(Number(v)) && slider) slider.value = clamp(Number(v));
+      recalc();
     });
+    // Dragging the slider updates the number box.
+    if (slider) slider.addEventListener('input', () => { bodyMassInput.value = round1(Number(slider.value)); recalc(); });
+
+    // +/- stepper buttons. If nothing is entered yet, start from the slider's
+    // current position (seeded to the previous weight) before stepping.
+    root.querySelectorAll('[data-massdelta]').forEach((btn) => btn.addEventListener('click', () => {
+      const delta = Number(btn.dataset.massdelta);
+      const base = bodyMassInput.value !== '' && !Number.isNaN(Number(bodyMassInput.value))
+        ? Number(bodyMassInput.value)
+        : (slider ? Number(slider.value) : (prev != null ? prev : 70));
+      setValue(base + delta);
+    }));
   }
 
   // History links
