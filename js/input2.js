@@ -18,10 +18,10 @@ import {
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
-  applyScheduleBlocks, parseScheduleImage, visionImportConfigured,
-} from './store.js?v=48';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=48';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=48';
+  applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
+} from './store.js?v=49';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=49';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=49';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -395,6 +395,35 @@ function schedLabelCls(label) {
   return SCHED_PALETTE[h % SCHED_PALETTE.length];
 }
 
+// Reads an image File, downscales it to fit within `maxDim` px (longest side)
+// and returns a compressed JPEG data URL — keeps localStorage small so the
+// photo syncs and persists cleanly. Resolves to a data URL string.
+function downscaleImage(file, maxDim = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read failed'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode failed'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (Math.max(width, height) > maxDim) {
+          const s = maxDim / Math.max(width, height);
+          width = Math.round(width * s); height = Math.round(height * s);
+        }
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (e) { reject(e); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 // Build the Monday-anchored week for the current offset.
 function schedWeek() {
   const d = new Date(Date.now() + state.schedWeekOffset * 7 * 86400000);
@@ -439,12 +468,15 @@ function scheduleView(a, readOnly) {
     <div class="sch-tools">
       <span class="muted small">Tap an empty slot to name what you're doing (e.g. Boxing, Run, Rest). Tap a filled slot to edit or clear it.</span>
       <div class="sch-tools-btns">
-        <button type="button" class="ghost sch-photo" data-schedphoto="1">📷 Import from photo</button>
+        <button type="button" class="ghost sch-photo" data-schedphoto="1">📷 ${sched.photo ? 'Change photo' : 'Add schedule photo'}</button>
         <input type="file" accept="image/*" id="sched-photo-file" hidden>
         <button type="button" class="ghost sch-clear" data-schedclear="1">Clear week</button>
       </div>
     </div>
     ${schedImportPanel()}`;
+
+  // Reference photo the athlete attached for this week (shown to the coach too).
+  const photoBlock = schedPhotoBlock(sched.photo, readOnly);
 
   return `
   <div class="daily-log">
@@ -456,11 +488,29 @@ function scheduleView(a, readOnly) {
     </div>
     ${nav}
     ${tools}
+    ${photoBlock}
     <div class="sch-wrap">
       <table class="sch-table">${headRow}${rows}</table>
     </div>
-    <p class="muted small">${readOnly ? 'Read-only view of the athlete’s schedule.' : 'Your coach can see this schedule.'}</p>
+    <p class="muted small">${readOnly ? 'Read-only view of the athlete’s schedule.' : 'Your coach can see this schedule and any photo you add. Add a photo of your schedule, then fill in the slots using it as a reference.'}</p>
   </div>`;
+}
+
+// Renders the attached reference photo (or nothing). On the athlete side a
+// "Remove photo" button is shown; coaches get a read-only image. Clicking the
+// image opens it full-size in a new tab.
+function schedPhotoBlock(photo, readOnly) {
+  if (!photo) return '';
+  return `
+    <div class="sch-photo-ref">
+      <div class="sch-photo-ref-head">
+        <span class="muted small">📷 Your schedule photo (reference)</span>
+        ${readOnly ? '' : '<button type="button" class="link-btn" data-schedphotoremove="1">Remove photo</button>'}
+      </div>
+      <a href="${photo}" target="_blank" rel="noopener" title="Open full size">
+        <img class="sch-photo-img" src="${photo}" alt="Schedule photo">
+      </a>
+    </div>`;
 }
 
 // The photo-import status/preview panel (busy spinner, error, or a confirmable
@@ -525,33 +575,49 @@ function bindSchedule(a) {
     if (confirm('Clear the whole schedule for this week?')) { clearScheduleWeek(a.id, info.key); render(); }
   });
 
-  // --- Photo import ---
+  // --- Add schedule photo ---
+  // The athlete attaches a photo of their schedule. It's downscaled and stored
+  // as a reference next to the grid (the coach sees it too). If the optional
+  // AI reader is configured, we ALSO offer to auto-fill the timetable from it;
+  // otherwise the photo is simply saved for manual entry (no backend needed).
   const photoBtn = root.querySelector('[data-schedphoto]');
   const photoFile = root.querySelector('#sched-photo-file');
   if (photoBtn && photoFile) {
-    photoBtn.addEventListener('click', () => {
-      if (!visionImportConfigured()) {
-        state.schedImport = { busy: false, preview: null,
-          error: 'Photo import isn’t set up yet. A coach needs to deploy the schedule-reader function and paste its URL into js/api.js (VISION_IMPORT_URL). See functions/README.md.' };
-        render();
-        return;
-      }
-      photoFile.click();
-    });
+    photoBtn.addEventListener('click', () => photoFile.click());
     photoFile.addEventListener('change', async () => {
       const file = photoFile.files && photoFile.files[0];
       if (!file) return;
+      if (!/^image\//.test(file.type)) { alert('Please choose an image file.'); return; }
       state.schedImport = { busy: true, error: null, preview: null };
       render();
+      let dataUrl;
       try {
-        const blocks = await parseScheduleImage(file, { days: SCHEDULE_DAYS, slots: SCHEDULE_SLOTS });
-        state.schedImport = { busy: false, error: null, preview: blocks };
+        dataUrl = await downscaleImage(file, 1600, 0.82);
+        setSchedulePhoto(a.id, info.key, dataUrl);
       } catch (e) {
-        state.schedImport = { busy: false, error: e.message || 'Import failed.', preview: null };
+        state.schedImport = { busy: false, error: 'Could not read that image. Try another photo.', preview: null };
+        render();
+        return;
+      }
+      // If the AI reader is set up, offer to auto-fill from the saved photo.
+      if (visionImportConfigured()) {
+        try {
+          const blocks = await parseScheduleImage(file, { days: SCHEDULE_DAYS, slots: SCHEDULE_SLOTS });
+          state.schedImport = { busy: false, error: null, preview: blocks };
+        } catch (e) {
+          state.schedImport = { busy: false, error: null, preview: null }; // photo saved; auto-read failed quietly
+        }
+      } else {
+        state.schedImport = { busy: false, error: null, preview: null };
       }
       render();
     });
   }
+  // Remove the attached photo.
+  const photoRemove = root.querySelector('[data-schedphotoremove]');
+  if (photoRemove) photoRemove.addEventListener('click', () => {
+    if (confirm('Remove the schedule photo for this week?')) { setSchedulePhoto(a.id, info.key, null); render(); }
+  });
   // Drop a single previewed block.
   root.querySelectorAll('[data-schedimportdrop]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.schedimportdrop);

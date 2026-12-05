@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=48';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=48';
+} from './store.js?v=49';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=49';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=48';
+} from './charts.js?v=49';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=48';
+} from './psych.js?v=49';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -999,11 +999,21 @@ function scheduleViewCoach(a) {
       ${state.schedWeekOffset !== 0 ? '<button type="button" class="ghost" data-schedweek="0">This week</button>' : ''}
     </div>`;
 
+  const photoBlock = sched.photo
+    ? `<div class="sch-photo-ref">
+         <div class="sch-photo-ref-head"><span class="muted small">📷 Athlete’s schedule photo (reference)</span></div>
+         <a href="${sched.photo}" target="_blank" rel="noopener" title="Open full size">
+           <img class="sch-photo-img" src="${sched.photo}" alt="Schedule photo">
+         </a>
+       </div>`
+    : '';
+
   return `
   <section class="panel">
     <h3>📅 Training Schedule <span class="muted small">· read-only</span></h3>
     ${nav}
-    ${hasAny ? '' : '<p class="muted small">No schedule set for this week. The athlete can add their training schedule in the Input app.</p>'}
+    ${hasAny || sched.photo ? '' : '<p class="muted small">No schedule set for this week. The athlete can add their training schedule in the Input app.</p>'}
+    ${photoBlock}
     <div class="sch-wrap">
       <table class="sch-table">${headRow}${rows}</table>
     </div>
