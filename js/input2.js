@@ -19,9 +19,9 @@ import {
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
   applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
-} from './store.js?v=54';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=54';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=54';
+} from './store.js?v=55';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=55';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=55';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -901,7 +901,7 @@ function nutritionCard(a) {
            subtracts meals. The slider colours amber→green→red by proximity. -->
       <label class="cal-slider-label" for="cal-slider">Total calories consumed <span class="muted small">(logged meals + quick-entry — drag or type to add)</span></label>
       <div class="cal-slider-row">
-        <input type="range" class="cal-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="100" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
+        <input type="range" class="cal-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="10" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
         <input type="number" class="cal-manual-num" id="cal-manual-num" min="${foodTotal}" step="10" value="${consumed || ''}" placeholder="0" data-food-floor="${foodTotal}" aria-label="Total calories consumed">
         <span class="muted small">kcal</span>
       </div>
