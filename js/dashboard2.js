@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=47';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=47';
+} from './store.js?v=48';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=48';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=47';
+} from './charts.js?v=48';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=47';
+} from './psych.js?v=48';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -668,8 +668,18 @@ function painByRegion(checkins) {
     if (!prev || new Date(c.timestampUtc) > new Date(prev.timestampUtc)) byRegion.set(c.pain_region, c);
   }
   const heat = {};
-  for (const [key, c] of byRegion) { const lvl = painLevelOf(c); if (lvl != null) heat[key] = lvl; }
-  return { byRegion, heat };
+  const injured = {}; // { regionKey: true } when the latest report is flagged an injury
+  for (const [key, c] of byRegion) {
+    const lvl = painLevelOf(c); if (lvl != null) heat[key] = lvl;
+    if (isInjuryReport(c)) injured[key] = true;
+  }
+  return { byRegion, heat, injured };
+}
+
+// A report counts as an INJURY (not just pain) when the athlete filled an
+// injury-report field: a New/Recurring/Ongoing status, or when/how it happened.
+function isInjuryReport(c) {
+  return !!(c && (c.injury_status || c.injury_when));
 }
 
 // Change-over-time for a region: compares the latest level to the previous
@@ -740,26 +750,48 @@ function painPanel(a, checkins) {
   const p = painInsight(checkins);
   if (!p) return `<section class="insight-box"><h2>🤕 Pain &amp; Injury</h2><p class="muted">No pain or injury reported yet.</p></section>`;
 
-  const { heat, byRegion } = painByRegion(checkins);
+  const { heat, byRegion, injured } = painByRegion(checkins);
   const view = state.painView;
   const regions = BODY_REGIONS.filter((r) => r.view === view);
 
   // Which regions currently hurt (most-recent per region), newest first.
   const activeRegions = [...byRegion.values()].sort((x, y) => new Date(y.timestampUtc) - new Date(x.timestampUtc));
 
+  // Injured areas = latest report flagged an injury. These get the red marker
+  // on the map AND a dedicated "click here for more" callout.
+  const injuredRegions = activeRegions.filter((c) => injured[c.pain_region]);
+
   const headBanner = p.headFlag
     ? `<div class="pain-head-warning">⚠️ <strong>Head / neck involvement flagged.</strong> Head injuries are the most dangerous — do not clear for training until a head/neck assessment is done.</div>`
+    : '';
+
+  // A callout box listing each injured area with a link into its full details.
+  const injuryCallout = injuredRegions.length
+    ? `<div class="injury-callout">
+        <div class="injury-callout-head">🩹 ${injuredRegions.length} injured area${injuredRegions.length === 1 ? '' : 's'} reported</div>
+        <ul class="injury-callout-list">
+          ${injuredRegions.map((c) => {
+            const lvl = painLevelOf(c);
+            const status = c.injury_status ? ` · ${esc(c.injury_status)}` : '';
+            return `<li>
+              <span class="injury-callout-area">${esc(regionLabel(c.pain_region))}${lvl != null ? ` <span class="muted small">(pain ${lvl}/10)</span>` : ''}${status ? `<span class="muted small">${status}</span>` : ''}</span>
+              <button type="button" class="injury-more-link" data-painregion="${esc(c.pain_region)}">Click here for more →</button>
+            </li>`;
+          }).join('')}
+        </ul>
+      </div>`
     : '';
 
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
   const levelTxt = p.level != null ? `<span class="muted small">· ${p.level}/10</span>` : '';
 
-  // Clickable region chips below the map.
+  // Clickable region chips below the map (injured ones carry a marker + class).
   const regionChips = activeRegions.length
     ? activeRegions.map((c) => {
         const lvl = painLevelOf(c);
         const cls = lvl >= 7 ? 'red' : lvl >= 4 ? 'yellow' : 'green';
-        return `<button type="button" class="region-chip" data-painregion="${esc(c.pain_region)}">${esc(regionLabel(c.pain_region))} <span class="tier ${cls}">${lvl}/10</span></button>`;
+        const inj = injured[c.pain_region];
+        return `<button type="button" class="region-chip${inj ? ' injured' : ''}" data-painregion="${esc(c.pain_region)}">${inj ? '🩹 ' : ''}${esc(regionLabel(c.pain_region))} <span class="tier ${cls}">${lvl}/10</span></button>`;
       }).join('')
     : '<span class="muted small">No located pain yet.</span>';
 
@@ -767,13 +799,14 @@ function painPanel(a, checkins) {
     ${headBanner}
     <section class="insight-box pain-box">
       <h2>🤕 Pain &amp; Injury <span class="muted small">· tap a highlighted area for details</span></h2>
+      ${injuryCallout}
       <div class="pain-map-coach">
         <div class="pain-map">
           <div class="bm-toggle">
             <button type="button" class="bm-view-btn ${view === 'front' ? 'active' : ''}" data-painview="front">Front</button>
             <button type="button" class="bm-view-btn ${view === 'back' ? 'active' : ''}" data-painview="back">Back</button>
           </div>
-          ${bodyMap(regions, { view, heat, clickable: true })}
+          ${bodyMap(regions, { view, heat, injured, clickable: true })}
           <div class="region-chips">${regionChips}</div>
         </div>
         <div class="pain-readout">
