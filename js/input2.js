@@ -19,9 +19,9 @@ import {
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
   applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
-} from './store.js?v=51';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=51';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=51';
+} from './store.js?v=52';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=52';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=52';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
