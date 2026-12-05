@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=56';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=56';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=56';
+} from './store.js?v=57';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=57';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=57';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -333,7 +333,7 @@ function painInjurySection() {
 
   return `
     <div class="dl-subsection pain-injury">
-      <div class="dl-card-head"><h4>Pain monitoring</h4><a href="#" class="hist-link" data-history="pain">History</a></div>
+      <div class="dl-card-head"><h4>Injury</h4><a href="#" class="hist-link" data-history="pain">History</a></div>
       <p class="muted small">Tap where it hurts, then rate the pain. We record exactly what you mark — pain in an area is reported as pain, not assumed to be an injury.</p>
 
       <div class="pain-map-row">
@@ -887,7 +887,7 @@ function openHistory(kind, a) {
     const list = checkins.filter((c) => c.pain_region || c.pain_score != null || (c.pain_symptoms && c.pain_symptoms.length) || c.pain_location);
     const painOf = (c) => ((c.pain_rest != null || c.pain_move != null) ? Math.max(c.pain_rest ?? 0, c.pain_move ?? 0) : (c.pain_score ?? null));
     const body = `
-      <h3 class="hist-h3">Pain &amp; Injury History</h3>
+      <h3 class="hist-h3">Injury History</h3>
       <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Area</th><th>Pain</th><th>Symptoms</th><th>Injury</th></tr></thead>
         <tbody>${list.length ? list.slice().reverse().map((c) => { const lvl = painOf(c); return `<tr>
           <td>${esc(formatSgt(c.timestampUtc))}</td>
@@ -896,7 +896,7 @@ function openHistory(kind, a) {
           <td>${(c.pain_symptoms || []).map((s) => `<span class="pill">${esc(s)}</span>`).join(' ') || '—'}</td>
           <td>${c.injury_status ? `<span class="pill">${esc(c.injury_status)}</span>` : ''}${c.injury_when ? ` <span class="muted small">${esc(c.injury_when)}</span>` : (c.injury_status ? '' : '—')}</td></tr>`; }).join('')
           : '<tr><td colspan="5" class="muted">No pain entries yet.</td></tr>'}</tbody></table></div>`;
-    return historyModal('Pain & Injury History', sub, body);
+    return historyModal('Injury History', sub, body);
   }
 }
 

@@ -1,6 +1,6 @@
 // dashboard.js — Coach DASHBOARD (output only, read-only).
 // Tabs:
-//   🫀 Physiological  → sub-tabs: Daily · Training · Pain & Symptoms
+//   🫀 Physiological  → sub-tabs: Daily · Training · Injury
 //   🧠 Psychological  → RESTQ / POMS / TSCI / SMS-II scored results & charts
 // Reads from the same localStorage the Athlete Input app writes to.
 import {
@@ -11,17 +11,17 @@ import {
   getNutritionForDay, nutritionKcalForDay,
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=56';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=56';
+} from './store.js?v=57';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=57';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=56';
+} from './charts.js?v=57';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=56';
+} from './psych.js?v=57';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -265,7 +265,7 @@ function physioPanel(a, checkins) {
     <div class="subtabs">
       <button class="subtab ${state.physioSub === 'daily' ? 'active' : ''}" data-sub="daily">📅 Daily</button>
       <button class="subtab ${state.physioSub === 'training' ? 'active' : ''}" data-sub="training">🔥 Training</button>
-      <button class="subtab ${state.physioSub === 'pain' ? 'active' : ''}" data-sub="pain">🤕 Pain &amp; Symptoms</button>
+      <button class="subtab ${state.physioSub === 'pain' ? 'active' : ''}" data-sub="pain">🤕 Injury</button>
     </div>`;
   const panel = state.physioSub === 'training' ? trainingPanel(a, checkins)
     : state.physioSub === 'pain' ? painPanel(a, checkins)
@@ -734,7 +734,7 @@ function painInsight(checkins) {
 /* ---- Pain & Injury sub-tab (coach) ---- */
 function painPanel(a, checkins) {
   const p = painInsight(checkins);
-  if (!p) return `<section class="insight-box"><h2>🤕 Pain &amp; Injury</h2><p class="muted">No pain or injury reported yet.</p></section>`;
+  if (!p) return `<section class="insight-box"><h2>🤕 Injury</h2><p class="muted">No pain or injury reported yet.</p></section>`;
 
   const { heat, byRegion, injured } = painByRegion(checkins);
   const view = state.painView;
@@ -784,7 +784,7 @@ function painPanel(a, checkins) {
   return `
     ${headBanner}
     <section class="insight-box pain-box">
-      <h2>🤕 Pain &amp; Injury <span class="muted small">· tap a highlighted area for details</span></h2>
+      <h2>🤕 Injury <span class="muted small">· tap a highlighted area for details</span></h2>
       ${injuryCallout}
       <div class="pain-map-coach">
         <div class="pain-map">
@@ -844,7 +844,7 @@ function openRegionDetail(a, checkins, regionKey) {
     <h3 class="hist-h3">Injury report (athlete-reported)</h3>
     <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Pain</th><th>Status</th><th>When</th><th>How it happened / remarks</th></tr></thead><tbody>${logRows}</tbody></table></div>`;
 
-  modal(`${region ? esc(region.name) : 'Area'} — pain &amp; injury`, body);
+  modal(`${region ? esc(region.name) : 'Area'} — injury`, body);
 }
 
 // AI-style interpretation of how hard the most recent training was for the athlete.
