@@ -19,9 +19,9 @@ import {
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
   applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
-} from './store.js?v=52';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=52';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=52';
+} from './store.js?v=53';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=53';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=53';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -202,6 +202,12 @@ function bindShell() {
 /* ============================== DAILY LOG =============================== */
 function dailyLog(a) {
   const prevMass = lastBodyMass(a.id);
+  // Body-mass slider: a NARROW window around the last weight makes dragging far
+  // less sensitive (a fighter's weight only moves a few kg). ±8 kg, step 0.5.
+  // The +/- buttons still give 0.1 precision, and typing accepts any value.
+  const massCenter = prevMass != null ? prevMass : 70;
+  const massSlideMin = Math.max(30, Math.round((massCenter - 8) * 2) / 2);
+  const massSlideMax = Math.min(150, Math.round((massCenter + 8) * 2) / 2);
   return `
   <div class="daily-log">
     <div class="daily-log-head">
@@ -227,7 +233,8 @@ function dailyLog(a) {
             <input type="number" step="0.1" min="30" max="150" name="body_mass_kg" id="body-mass-input" class="mass-number" placeholder="e.g. 72.5">
             <span class="mass-unit">kg</span>
           </div>
-          <input type="range" min="30" max="150" step="0.1" id="body-mass-slider" class="mass-slider" value="${prevMass != null ? prevMass : 70}" aria-label="Body mass in kilograms">
+          <input type="range" min="${massSlideMin}" max="${massSlideMax}" step="0.5" id="body-mass-slider" class="mass-slider" value="${massCenter}" aria-label="Body mass in kilograms">
+          <div class="mass-slide-range"><span>${massSlideMin} kg</span><span>${massSlideMax} kg</span></div>
           <div class="mass-steppers">
             <button type="button" class="mass-step" data-massdelta="-0.5">−0.5</button>
             <button type="button" class="mass-step" data-massdelta="-0.1">−0.1</button>
@@ -894,7 +901,7 @@ function nutritionCard(a) {
            subtracts meals. The slider colours amber→green→red by proximity. -->
       <label class="cal-slider-label" for="cal-slider">Total calories consumed <span class="muted small">(logged meals + quick-entry — drag or type to add)</span></label>
       <div class="cal-slider-row">
-        <input type="range" class="cal-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="50" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
+        <input type="range" class="cal-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="100" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
         <input type="number" class="cal-manual-num" id="cal-manual-num" min="${foodTotal}" step="10" value="${consumed || ''}" placeholder="0" data-food-floor="${foodTotal}" aria-label="Total calories consumed">
         <span class="muted small">kcal</span>
       </div>

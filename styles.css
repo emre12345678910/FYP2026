@@ -630,6 +630,7 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .mass-unit { font-size: 15px; color: var(--muted); font-weight: 700; }
 .mass-slider { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 2px 0; }
+.mass-slide-range { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -2px; }
 .mass-steppers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .mass-step {
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
@@ -1224,4 +1225,51 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .mass-step { font-size: 15px; padding: 12px 0; }
   .brand h1 { font-size: 18px; }
   .daily-title { font-size: 22px; }
+}
+
+
+/* =======================================================================
+   MOBILE TEXT READABILITY
+   Most of the UI uses fixed 10–13px font sizes, which are too small to read
+   on a phone (the base-font bump can't touch fixed px). Raise the readable
+   text groups to comfortable floors on phones. Layout-only and SVG chart
+   text (fill:) are intentionally left alone.
+   ===================================================================== */
+@media (max-width: 640px) {
+  /* Small helper / caption text */
+  .small, .muted.small, .hint { font-size: 13.5px; }
+
+  /* Field + section labels */
+  .dl-field { font-size: 13px; }
+  .dl-field-label,
+  .daily-sub,
+  .stat-k, .hist-stat-k,
+  .sleep-hours-label, .sweat-label,
+  .psych-kpi .kpi-label, .psych-kpi .kpi-sub,
+  .brand p, .tz,
+  .card-meta, .card-foot { font-size: 13px; }
+
+  /* Pills / tiers / badges / chips — bump for legibility + tap size */
+  .pill, .tier, .badge,
+  .region-chip, .option-pill,
+  .subtab, .q-opt-word { font-size: 13px; }
+
+  /* Small links / inline actions */
+  .hist-link, .link-del, .link-btn, .injury-more-link { font-size: 13px; }
+
+  /* Tables a touch larger */
+  .data-table { font-size: 14px; }
+
+  /* Ghost / small buttons that carried 12px */
+  .data-actions .ghost,
+  .athlete-picker-top .ghost,
+  .athlete-picker-top .danger,
+  .sleep-now, .train-now,
+  .cal-goal-reset { font-size: 14px; }
+
+  /* Scale legends / prompts in the mental-log questionnaires */
+  .q-scale-legend, .q-prompt, .q-text, .q-group-title { font-size: 14px; }
+
+  /* Calorie slider caption */
+  .cal-slider-label { font-size: 14px; }
 }
