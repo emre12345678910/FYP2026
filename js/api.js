@@ -31,16 +31,6 @@ export const CONFIG = {
   SERVER_URL: '',
   POLL_MS: 4000,
 
-  // --- Schedule photo import (vision model) ---
-  // The URL of the deployed Cloud Function that reads a photo of a training
-  // schedule and returns structured blocks. The vision API key lives ONLY on
-  // the server side (as a Firebase secret) — NEVER put it here, this file is
-  // public. Leave blank to disable the "Import from photo" button.
-  // After deploying functions/ (see functions/README.md), paste the function's
-  // trigger URL here, e.g.
-  //   'https://us-central1-fyp2026-d31d0.cloudfunctions.net/parseSchedule'
-  VISION_IMPORT_URL: '',
-
   // --- 'firebase' settings — PASTE YOUR WEB APP CONFIG HERE ---
   // When all these are filled, the app automatically uses Firebase and syncs
   // across every device on the internet in real time. Leave blank to disable.
@@ -68,7 +58,6 @@ export const KEYS = {
   overrides: 'eastside_fc_overrides_v1',
   hydration: 'eastside_fc_hydration_v1',
   nutrition: 'eastside_fc_nutrition_v1',
-  schedule: 'eastside_fc_schedule_v1',
 };
 
 function serverBase() {
@@ -86,64 +75,6 @@ export function activeBackend() {
 // Returns true when a shared backend (not plain localStorage) is active.
 export function isShared() {
   return activeBackend() === 'server' || activeBackend() === 'firebase';
-}
-
-/* =========================================================================
- * SCHEDULE PHOTO IMPORT (vision model, server-side key)
- * The browser sends the photo to a Cloud Function; the function calls the
- * vision model with a server-held key and returns structured blocks. We never
- * ship a vision API key in this public client.
- * ======================================================================= */
-
-// True once an import endpoint URL is configured.
-export function visionImportConfigured() {
-  return !!(CONFIG.VISION_IMPORT_URL && /^https?:\/\//.test(CONFIG.VISION_IMPORT_URL));
-}
-
-// Reads a File/Blob as a base64 data URL (e.g. "data:image/jpeg;base64,...").
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error('Could not read the image file.'));
-    r.readAsDataURL(file);
-  });
-}
-
-// Sends a schedule photo to the Cloud Function and returns parsed blocks:
-//   [{ day:'Mon', startTime:'18:00', endTime:'19:30', label:'Boxing' }, ...]
-// Throws with a readable message when import isn't configured or the call fails.
-export async function parseScheduleImage(file, context = {}) {
-  if (!visionImportConfigured()) {
-    throw new Error('Photo import is not set up yet. A coach needs to deploy the schedule-reader function and paste its URL into js/api.js (VISION_IMPORT_URL). See functions/README.md.');
-  }
-  if (!file) throw new Error('No image selected.');
-  if (file.size > 8 * 1024 * 1024) throw new Error('That image is larger than 8 MB — please use a smaller photo.');
-
-  const image = await fileToDataUrl(file);
-  let res;
-  try {
-    res = await fetch(CONFIG.VISION_IMPORT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        image,                                 // data URL
-        days: context.days || null,            // optional: allowed day labels
-        slots: context.slots || null,          // optional: allowed HH:MM slots
-      }),
-    });
-  } catch (e) {
-    throw new Error('Could not reach the schedule-reader service. Check your connection and that the function is deployed.');
-  }
-  if (!res.ok) {
-    let detail = '';
-    try { detail = (await res.json()).error || ''; } catch { /* ignore */ }
-    throw new Error(`The schedule reader returned an error (${res.status}). ${detail}`.trim());
-  }
-  const data = await res.json().catch(() => null);
-  const blocks = data && Array.isArray(data.blocks) ? data.blocks : null;
-  if (!blocks) throw new Error('The schedule reader did not return any blocks it could recognise.');
-  return blocks;
 }
 
 // Resolve which backend to use.
@@ -276,7 +207,7 @@ function applyMergedState(data) {
   data = data || {};
   let changed = false;
   const arrayKeys = [KEYS.athletes, KEYS.checkins, KEYS.mental];
-  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition, KEYS.schedule];
+  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition];
   for (const key of arrayKeys) {
     const merged = mergeById(readLocal(key, []), data[key] || []);
     const text = JSON.stringify(merged);
@@ -304,7 +235,7 @@ async function pushKeyFirebase(key, value) {
   let parsed;
   try { parsed = JSON.parse(value); } catch { parsed = value; }
   const arrayKeys = [KEYS.athletes, KEYS.checkins, KEYS.mental];
-  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition, KEYS.schedule];
+  const mapKeys = [KEYS.overrides, KEYS.hydration, KEYS.nutrition];
   if (arrayKeys.includes(key) || mapKeys.includes(key)) {
     try {
       const snap = await fb.getDoc(fb.ref);

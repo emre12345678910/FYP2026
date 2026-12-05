@@ -960,154 +960,6 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .food-db-name { display: block; font-weight: 600; color: var(--text); }
 .food-db-meta { display: block; font-size: .78rem; color: var(--muted); margin-top: 1px; }
 
-/* ============================ Schedule grid ============================ */
-/* Weekly training timetable: sticky Time column + 7 day columns, one row per
-   30-min slot. Shared by the athlete Input app (editable) and the Coach
-   Dashboard (read-only). */
-.sch-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius, 12px);
-  background: var(--panel);
-  margin: 10px 0;
-}
-.sch-table {
-  border-collapse: collapse;
-  width: 100%;
-  min-width: 620px;
-  font-size: .82rem;
-}
-.sch-table th {
-  background: var(--panel-2);
-  color: var(--text);
-  padding: 6px 8px;
-  text-align: center;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-.sch-table td { border: 1px solid var(--line); padding: 0; }
-.sch-time-col {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--panel-2);
-  color: var(--muted);
-  text-align: right;
-  padding: 2px 8px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  min-width: 56px;
-}
-.sch-time-col.half { color: transparent; }
-.sch-cell {
-  height: 22px;
-  min-width: 68px;
-  cursor: pointer;
-  transition: background .12s;
-  vertical-align: middle;
-}
-.sch-cell:hover { background: rgba(78,161,255,.12); }
-.sch-cell.filled { cursor: pointer; }
-.sch-cell-lbl {
-  display: block;
-  text-align: center;
-  font-size: .72rem;
-  font-weight: 600;
-  color: #0e141b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0 4px;
-}
-/* Label colours — a stable palette picked by hashing each free-text label, so
-   different activities read as different colours while the text itself is
-   whatever the athlete typed. */
-.sch-c1 { background: var(--blue); }
-.sch-c2 { background: var(--green); }
-.sch-c3 { background: var(--accent); }
-.sch-c3 .sch-cell-lbl { color: #fff; }
-.sch-c4 { background: var(--yellow); }
-.sch-c5 { background: #b58cff; }
-.sch-c5 .sch-cell-lbl { color: #0e141b; }
-.sch-c6 { background: #ff9f68; }
-
-/* Week navigation + tools. */
-.sch-nav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-}
-.sch-nav strong { color: var(--text); }
-.sch-tools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin: 8px 0;
-}
-.sch-tools-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.sch-clear { }
-
-/* Photo-import status / preview panel. */
-.sch-import {
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  border-radius: var(--radius, 12px);
-  padding: 12px 14px;
-  margin: 8px 0;
-}
-.sch-import.err { border-color: var(--red); }
-.sch-import.err p { color: var(--red); }
-.sch-import p { margin: 0 0 8px; }
-.sch-import-replace {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: .85rem;
-  color: var(--muted);
-  margin: 8px 0;
-}
-.sch-import-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--red);
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 0 4px;
-}
-
-/* Attached schedule reference photo (athlete adds it; coach sees it too). */
-.sch-photo-ref {
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  border-radius: var(--radius, 12px);
-  padding: 10px 12px;
-  margin: 8px 0;
-}
-.sch-photo-ref-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.sch-photo-img {
-  display: block;
-  max-width: 100%;
-  max-height: 420px;
-  width: auto;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  cursor: zoom-in;
-}
-
 
 /* =======================================================================
    MOBILE LAYOUT  (phone-first polish)
@@ -1184,17 +1036,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   /* Roster: stop it sticking (it would cover content when scrolling) */
   .roster { position: static; top: auto; }
 
-  /* ---- Pain map + schedule: single column, map sized for phones ---- */
+  /* ---- Pain map: single column, map sized for phones ---- */
   .pain-map-row,
   .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
   .bodymap { max-width: 200px; }
-
-  /* Schedule grid is wide by nature — let it scroll horizontally cleanly */
-  .sch-wrap { -webkit-overflow-scrolling: touch; }
-  .sch-table { min-width: 560px; }
-  .sch-tools { flex-direction: column; align-items: stretch; }
-  .sch-tools-btns { width: 100%; }
-  .sch-tools-btns .ghost { flex: 1 1 auto; text-align: center; }
 
   /* ---- Bigger, finger-friendly controls ---- */
   .primary { width: 100%; padding: 14px 20px; font-size: 16px; }
