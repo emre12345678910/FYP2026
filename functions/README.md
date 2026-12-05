@@ -22,17 +22,11 @@ npm install -g firebase-tools
 firebase login
 ```
 
-### 2. Point the CLI at your project
+### 2. Install the function's dependencies
 
-From the repository root:
-
-```bash
-firebase use fyp2026-d31d0
-```
-
-If this is the first time, `firebase init functions` can scaffold config —
-choose **JavaScript**, decline overwriting `index.js`/`package.json` (they're
-already here), and let it install dependencies. Alternatively just run:
+The project is already wired up: `firebase.json` and `.firebaserc` (in the repo
+root) point the CLI at the `functions/` folder and the `fyp2026-d31d0` project,
+so you do **not** need to run `firebase init`. Just install the deps:
 
 ```bash
 cd functions
@@ -69,16 +63,21 @@ Function URL (parseSchedule): https://us-central1-fyp2026-d31d0.cloudfunctions.n
 
 > Gen-2 HTTP functions may instead print a `run.app` URL — either works.
 
-### 6. Tell the website where the function is
+### 6. Send me the URL (or paste it yourself)
 
-Open **`js/api.js`** and paste that URL into `VISION_IMPORT_URL`:
+Paste that URL into `VISION_IMPORT_URL` in **`js/api.js`**:
 
 ```js
 VISION_IMPORT_URL: 'https://us-central1-fyp2026-d31d0.cloudfunctions.net/parseSchedule',
 ```
 
-Commit and push. Done — the **📷 Import from photo** button in the Schedule tab
-now works. (Bump the `?v=NN` cache-bust so browsers pick up the new `api.js`.)
+Then bump the `?v=NN` cache-bust across the HTML/JS and push — or just give the
+URL to the assistant and it will wire it in for you. Once it's set, adding a
+schedule photo **automatically reads it and fills the timetable** (you review a
+preview and press Apply).
+
+> The model used is `gemini-2.0-flash` (set in `functions/index.js`). You can
+> change it there if you prefer a different Gemini model.
 
 ---
 

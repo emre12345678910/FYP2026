@@ -19,9 +19,9 @@ import {
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
   SCHEDULE_DAYS, SCHEDULE_SLOTS, scheduleWeekInfo, getScheduleWeek, setScheduleSlot, clearScheduleWeek,
   applyScheduleBlocks, parseScheduleImage, visionImportConfigured, setSchedulePhoto,
-} from './store.js?v=49';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=49';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=49';
+} from './store.js?v=50';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=50';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=50';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -599,13 +599,20 @@ function bindSchedule(a) {
         render();
         return;
       }
-      // If the AI reader is set up, offer to auto-fill from the saved photo.
+      // If the AI reader is set up, auto-fill the timetable from the saved
+      // photo (the athlete then reviews the preview and presses Apply).
       if (visionImportConfigured()) {
         try {
           const blocks = await parseScheduleImage(file, { days: SCHEDULE_DAYS, slots: SCHEDULE_SLOTS });
+          // preview may be an empty array → schedImportPanel shows the
+          // "couldn't find any blocks" message; a non-empty array shows the
+          // confirmable list. Either way the photo is already saved.
           state.schedImport = { busy: false, error: null, preview: blocks };
         } catch (e) {
-          state.schedImport = { busy: false, error: null, preview: null }; // photo saved; auto-read failed quietly
+          // Reading failed (network/function error). Keep the saved photo and
+          // tell the athlete so they know to fill it in manually.
+          state.schedImport = { busy: false, preview: null,
+            error: `Saved your photo, but couldn't read it automatically (${e.message || 'reader error'}). You can still fill in the slots using the photo as a reference.` };
         }
       } else {
         state.schedImport = { busy: false, error: null, preview: null };
