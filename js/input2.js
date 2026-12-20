@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=71';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=71';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=71';
+} from './store.js?v=72';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=72';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=72';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -747,7 +747,8 @@ function hydrationCard(a) {
   const pct = goal > 0 ? Math.min(100, Math.round((today.ml / goal) * 100)) : 0;
   const barCls = pct >= 100 ? 'full' : pct >= 50 ? 'ok' : 'low';
   const litres = (n) => (n / 1000).toFixed(1) + ' L';
-  // Weight-based pre-exercise target (5–10 ml/kg) to show next to the ticks.
+  // Fluid-timing guideline (Chodkowski, J. 2024): 5–10 ml/kg 2–3 h before
+  // exercise; 150–250 ml every 15–20 min during exercise.
   const wkg = lastBodyMass(a.id) ?? (a.currentWeight != null ? Number(a.currentWeight) : null);
   const preTarget = wkg ? `~${Math.round(wkg * 5)}–${Math.round(wkg * 10)} ml` : '~5–10 ml/kg';
   return `
@@ -761,9 +762,9 @@ function hydrationCard(a) {
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
     <div class="fluid-ticks">
       <label class="fluid-tick"><input type="checkbox" id="fluid-pre" ${today.fluidPre ? 'checked' : ''}>
-        <span>Drank fluid <strong>before</strong> training <span class="muted small">(${preTarget})</span></span></label>
+        <span>Drank fluid <strong>2–3 h before</strong> training <span class="muted small">(${preTarget} · 5–10 ml/kg)</span></span></label>
       <label class="fluid-tick"><input type="checkbox" id="fluid-during" ${today.fluidDuring ? 'checked' : ''}>
-        <span>Drank fluid <strong>during</strong> training <span class="muted small">(150–250 ml / 15–20 min)</span></span></label>
+        <span>Drank fluid <strong>during</strong> training <span class="muted small">(150–250 ml every 15–20 min)</span></span></label>
     </div>
     <div class="hydration-controls">
       <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
