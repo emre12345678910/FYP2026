@@ -785,6 +785,19 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .pct-highlight.green { background: var(--green); }
 .pct-highlight.yellow { background: var(--yellow); }
 .pct-highlight.red { background: var(--red); color: #fff; }
+
+/* Pre / during training fluid ticks (athlete hydration card). */
+.fluid-ticks { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 2px; }
+.fluid-tick {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font-size: 14px; color: var(--text);
+}
+.fluid-tick input { width: 22px; height: 22px; accent-color: var(--blue); flex: 0 0 auto; }
+.fluid-tick strong { color: var(--blue); }
+/* Coach read-out ticks. */
+.fluid-yes { color: var(--green); font-weight: 800; }
+.fluid-no { color: var(--red); font-weight: 800; }
 .detail-meta { font-size: 15px; font-weight: 700; color: var(--text); }
 .insight-row {
   display: grid; grid-template-columns: 160px 1fr; gap: 14px;

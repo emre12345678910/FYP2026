@@ -8,7 +8,7 @@ import {
   getAthletes, addAthlete, updateAthlete, deleteAthlete, saveCheckin, saveMentalLog,
   checkinsForAthlete, mentalLogsForAthlete, lastBodyMass, hydrationMlForDay,
   sleepHoursBetween, sleepMinutesBetween, formatHoursMinutes, formatSgt, sgtDay, sgtWeek,
-  getHydrationToday, addBottle, removeBottle, DEFAULT_BOTTLE_ML,
+  getHydrationToday, addBottle, removeBottle, DEFAULT_BOTTLE_ML, setFluidFlag,
   hydrationGoalMl, exerciseMinutesToday,
   exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
   MASS_GOALS, getMassGoal, massGoalStatus,
@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=70';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=70';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=70';
+} from './store.js?v=71';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=71';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=71';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -747,6 +747,9 @@ function hydrationCard(a) {
   const pct = goal > 0 ? Math.min(100, Math.round((today.ml / goal) * 100)) : 0;
   const barCls = pct >= 100 ? 'full' : pct >= 50 ? 'ok' : 'low';
   const litres = (n) => (n / 1000).toFixed(1) + ' L';
+  // Weight-based pre-exercise target (5–10 ml/kg) to show next to the ticks.
+  const wkg = lastBodyMass(a.id) ?? (a.currentWeight != null ? Number(a.currentWeight) : null);
+  const preTarget = wkg ? `~${Math.round(wkg * 5)}–${Math.round(wkg * 10)} ml` : '~5–10 ml/kg';
   return `
   <section class="dl-card dl-pair">
     <div class="dl-card-head"><h3>Hydration</h3><a href="#" class="hist-link" data-history="hydration">History</a></div>
@@ -756,6 +759,12 @@ function hydrationCard(a) {
       <div class="hydration-stat"><span class="hydration-stat-k">Progress</span><span class="hydration-stat-v ${barCls === 'full' ? 'green' : ''}">${pct}%</span></div>
     </div>
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
+    <div class="fluid-ticks">
+      <label class="fluid-tick"><input type="checkbox" id="fluid-pre" ${today.fluidPre ? 'checked' : ''}>
+        <span>Drank fluid <strong>before</strong> training <span class="muted small">(${preTarget})</span></span></label>
+      <label class="fluid-tick"><input type="checkbox" id="fluid-during" ${today.fluidDuring ? 'checked' : ''}>
+        <span>Drank fluid <strong>during</strong> training <span class="muted small">(150–250 ml / 15–20 min)</span></span></label>
+    </div>
     <div class="hydration-controls">
       <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
       <button class="bottle-btn primary" id="bottle-add" type="button" title="Tap each time you finish a bottle (+${bottleMl} ml)">🍶 +1 bottle</button>
@@ -1087,6 +1096,12 @@ function bindHydration(a) {
   if (addBottleBtn) addBottleBtn.addEventListener('click', () => { addBottle(a.id, (a && a.bottleMl) || DEFAULT_BOTTLE_ML); render(); });
   const removeBottleBtn = root.querySelector('#bottle-remove');
   if (removeBottleBtn) removeBottleBtn.addEventListener('click', () => { removeBottle(a.id); render(); });
+
+  // Pre / during training fluid ticks (self-reported, per day).
+  const pre = root.querySelector('#fluid-pre');
+  if (pre) pre.addEventListener('change', () => { setFluidFlag(a.id, 'fluidPre', pre.checked); });
+  const during = root.querySelector('#fluid-during');
+  if (during) during.addEventListener('change', () => { setFluidFlag(a.id, 'fluidDuring', during.checked); });
 }
 
 function bindNutrition(a) {
