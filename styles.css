@@ -1199,8 +1199,13 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   /* Paired (half-width) cards: stack inner rows so they fit a half column. */
   .dl-pair .dl-two { grid-template-columns: 1fr; }
   .dl-pair .dl-change-row { grid-template-columns: 1fr; }
+
+  /* Body Mass gets a bit more space inside its half-width card. */
+  .dl-mass { padding: 18px 14px; gap: 16px; }
+  .dl-mass .mass-field { gap: 14px; }
   .dl-mass .mass-number { font-size: 26px !important; }
   .dl-mass .mass-slider { height: 34px; }
+  .dl-mass .mass-slide-range { margin-top: 2px; }
 
   /* Sleep gets a bit MORE space: full width, roomy padding, tall slider. */
   .dl-sleep { padding: 20px 18px; gap: 20px; }
