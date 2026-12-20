@@ -250,6 +250,16 @@ input:focus, select:focus { outline: none; border-color: var(--blue); }
 .bottle-plus { font-size: 13px; font-weight: 800; color: var(--blue); margin-top: 2px; }
 
 .hydration-bar-wrap { flex: 1; min-width: 0; }
+/* Hydration consumed / goal / progress — three clear stat tiles. */
+.hydration-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.hydration-stat {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 8px; display: flex; flex-direction: column; gap: 3px; align-items: center; text-align: center;
+}
+.hydration-stat-k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.hydration-stat-v { font-size: 20px; font-weight: 800; color: var(--blue); line-height: 1; }
+.hydration-stat-v.green { color: var(--green); }
+
 .hydration-bar {
   position: relative; height: 34px; border-radius: 999px;
   background: #0e141b; border: 1px solid var(--line); overflow: hidden;
@@ -603,14 +613,14 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .dl-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
 .dl-wide { grid-column: 1 / -1; }
 .dl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dl-card-head h3 { margin: 0; font-size: 15px; color: var(--accent); }
-.dl-card-head h4 { margin: 0; font-size: 14px; color: var(--accent); }
+.dl-card-head h3 { margin: 0; font-size: 17px; color: var(--accent); }
+.dl-card-head h4 { margin: 0; font-size: 16px; color: var(--accent); }
 .hist-link { color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; }
 .hist-link:hover { text-decoration: underline; }
 
 .dl-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .dl-field input, .dl-field select, .dl-field textarea { background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 15px; font-family: inherit; }
-.dl-field-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.dl-field-label { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 .dl-field-static { display: flex; flex-direction: column; gap: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .dl-field-value { font-size: 16px; font-weight: 700; }
 .dl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -778,10 +788,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 /* Calorie slider panel (mirrors the sketch's top block) */
 .cal-panel { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-.cal-big { font-size: 40px; font-weight: 800; color: var(--text); line-height: 1; transition: color .3s; }
-.cal-unit { font-size: 15px; color: var(--muted); font-weight: 600; }
+.cal-big { font-size: 46px; font-weight: 800; color: var(--text); line-height: 1; transition: color .3s; }
+.cal-unit { font-size: 17px; color: var(--muted); font-weight: 700; }
 .cal-balance { text-align: right; }
-.cal-balance .tier { font-size: 13px; }
+.cal-balance .tier { font-size: 15px; }
 
 /* Big, obvious daily-goal banner */
 .cal-goal-banner {
@@ -789,15 +799,15 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   background: linear-gradient(180deg, #1c242e, var(--panel));
   border: 1px solid var(--accent); border-radius: 12px; padding: 12px 18px;
 }
-.cal-goal-banner-label { font-size: 14px; font-weight: 700; color: var(--accent); }
-.cal-goal-banner-value { font-size: 34px; font-weight: 800; color: var(--text); line-height: 1; margin-left: auto; }
+.cal-goal-banner-label { font-size: 16px; font-weight: 700; color: var(--accent); }
+.cal-goal-banner-value { font-size: 38px; font-weight: 800; color: var(--text); line-height: 1; margin-left: auto; }
 .cal-goal-banner-unit { font-size: 16px; font-weight: 700; color: var(--muted); }
 
 /* Progress toward goal: width = % of goal, colour set inline (amber→green→red) */
-.cal-pct { font-size: 14px; font-weight: 700; color: var(--muted); }
+.cal-pct { font-size: 17px; font-weight: 800; color: var(--muted); }
 @media (max-width: 560px) { .cal-goal-banner-value { margin-left: 0; } }
 .cal-slider { flex: 1 1 auto; accent-color: var(--accent); cursor: pointer; }
-.cal-slider-label { font-size: 13px; font-weight: 700; color: var(--text); }
+.cal-slider-label { font-size: 15px; font-weight: 700; color: var(--text); }
 .cal-slider-row { display: flex; align-items: center; gap: 10px; }
 .cal-manual-num { width: 96px; background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 15px; font-family: inherit; }
 .cal-breakdown { margin-top: -2px; }
@@ -822,7 +832,7 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .nutri-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .nutri-col { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .nutri-col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.nutri-col-head h4 { margin: 0; font-size: 15px; color: var(--accent); }
+.nutri-col-head h4 { margin: 0; font-size: 16px; color: var(--accent); }
 @media (max-width: 700px) { .nutri-cols { grid-template-columns: 1fr; } }
 
 /* Food add row */
@@ -832,8 +842,8 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 /* Logged food items */
 .food-list { display: flex; flex-direction: column; gap: 8px; }
 .food-item { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
-.food-item-note { font-weight: 700; font-size: 14px; }
-.food-item-kcal { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.food-item-note { font-weight: 700; font-size: 15px; }
+.food-item-kcal { font-size: 16px; font-weight: 800; white-space: nowrap; color: var(--text); }
 .food-del { background: transparent; color: var(--muted); border: none; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
 .food-del:hover { color: var(--red); }
 .food-sum-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
@@ -1081,10 +1091,11 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
      side by side using CSS `order` so the pair is adjacent regardless of
      source order. */
   .dl-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; align-items: start; }
-  .dl-grid > * { grid-column: 1 / -1; order: 2; } /* full width, normal order */
-  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* pair first + adjacent, half each */
-  .dl-grid .dl-card { padding: 12px 11px; }
-  .dl-card-head h3 { font-size: 14px; }
+  .dl-grid > * { grid-column: 1 / -1; order: 3; } /* full width, after sleep */
+  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* Hydration + Body Mass: top 2-up row */
+  .dl-grid .dl-sleep { order: 2; }                /* Sleep sits right below the pair */
+  .dl-grid .dl-card { padding: 13px 12px; }
+  .dl-card-head h3 { font-size: 16px; }
   /* Make the paired cards fit a half column. */
   .dl-pair .dl-two { grid-template-columns: 1fr; }
   .dl-pair .mass-steppers { grid-template-columns: 1fr 1fr; }
@@ -1121,8 +1132,8 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .cal-slider { flex: 1 1 100%; }
   .cal-goal-edit { gap: 8px; }
   .cal-head { gap: 8px; }
-  .cal-big { font-size: 34px; }
-  .cal-goal-banner-value { font-size: 28px; margin-left: 0; }
+  .cal-big { font-size: 42px; }
+  .cal-goal-banner-value { font-size: 34px; margin-left: 0; }
 
   /* Food add row: note on its own line, kcal + Add share a row */
   .food-add-row { grid-template-columns: 1fr auto; }
