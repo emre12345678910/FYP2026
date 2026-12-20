@@ -640,6 +640,22 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .mass-step:hover { border-color: var(--accent); background: rgba(230,57,70,.12); }
 .mass-step:active { transform: translateY(1px); }
 
+/* Generic slider field (sleep amount, training time) — big readout + track */
+.slider-field { display: flex; flex-direction: column; gap: 6px; }
+.slider-readout { display: flex; justify-content: space-between; align-items: baseline; }
+.big-slider { width: 100%; height: 26px; accent-color: var(--accent); cursor: pointer; }
+.slider-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+/* Profile modal stats + delete */
+.profile-chip-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+.profile-stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.profile-stat-k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.profile-stat-v { font-size: 17px; font-weight: 800; color: var(--text); }
+.profile-actions { border-top: 1px solid var(--line); padding-top: 14px; }
+.danger-btn { background: rgba(255,93,108,.12); color: var(--red); border: 1px solid var(--red); border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.danger-btn:hover { background: rgba(255,93,108,.2); }
+
 .dl-total-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; }
 .dl-card-actions { display: flex; align-items: center; gap: 12px; }
 .sleep-or { text-align: center; }
@@ -682,14 +698,15 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   border: 1px solid var(--accent); border-radius: 14px;
   padding: 18px 22px; margin-bottom: 20px;
 }
-.insight-box h2 { margin: 0 0 14px; font-size: 20px; color: var(--accent); }
+.insight-box h2 { margin: 0 0 14px; font-size: 21px; color: var(--accent); }
 .insight-row {
-  display: grid; grid-template-columns: 170px 1fr; gap: 14px;
-  padding: 12px 0; border-top: 1px solid var(--line); align-items: start;
+  display: grid; grid-template-columns: 150px 1fr; gap: 14px;
+  padding: 12px 0; border-top: 1px solid var(--line); align-items: center;
 }
 .insight-row:first-of-type { border-top: none; }
-.insight-k { font-size: 14px; font-weight: 700; color: var(--text); }
-.insight-v { font-size: 15px; }
+.insight-k { font-size: 16px; font-weight: 700; color: var(--text); }
+.insight-v { font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.insight-num { font-size: 18px; font-weight: 800; color: var(--text); }
 .insight-v .muted.small { margin-top: 3px; }
 .insight-ai {
   margin-top: 6px; padding: 8px 12px; border-radius: 8px;
@@ -1045,7 +1062,6 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   /* ------------------------------------------------------------------ *
    * 4. Collapse EVERY multi-column grid to one column
    * ------------------------------------------------------------------ */
-  .dl-grid,
   .form-grid,
   .charts,
   .coach-grid,
@@ -1054,12 +1070,26 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .psych-summary,
   .hist-summary,
   .nutri-cols,
-  .dl-two,
   .dl-change-row,
   .dl-row-fields,
   .bm-top,
   .pain-map-row,
   .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
+
+  /* Daily-log cards: two per row on a phone. By default a card spans the
+     full width; the two cards tagged `.dl-pair` (Hydration + Body Mass) sit
+     side by side using CSS `order` so the pair is adjacent regardless of
+     source order. */
+  .dl-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; align-items: start; }
+  .dl-grid > * { grid-column: 1 / -1; order: 2; } /* full width, normal order */
+  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* pair first + adjacent, half each */
+  .dl-grid .dl-card { padding: 12px 11px; }
+  .dl-card-head h3 { font-size: 14px; }
+  /* Make the paired cards fit a half column. */
+  .dl-pair .dl-two { grid-template-columns: 1fr; }
+  .dl-pair .mass-steppers { grid-template-columns: 1fr 1fr; }
+  .dl-pair .mass-readout { flex-wrap: wrap; gap: 4px; }
+  .dl-pair .dl-change-row { grid-template-columns: 1fr; }
 
   /* Charts never overflow the card */
   .charts { gap: 12px; }
