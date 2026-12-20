@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=64';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=64';
+} from './store.js?v=65';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=65';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=64';
+} from './charts.js?v=65';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=64';
+} from './psych.js?v=65';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -175,9 +175,8 @@ function rosterOptions(athletes) {
   if (!athletes.length) return '<option>No athletes</option>';
   if (!state.selectedAthlete) state.selectedAthlete = athletes[0].id;
   return athletes.map((a) => {
-    const status = effectiveTier(a, checkinsForAthlete(a.id));
     const sel = a.id === state.selectedAthlete ? 'selected' : '';
-    return `<option value="${a.id}" ${sel}>${esc(a.name)} · ${status.icon} ${status.tier}</option>`;
+    return `<option value="${a.id}" ${sel}>${esc(a.name)}</option>`;
   }).join('');
 }
 
@@ -187,15 +186,11 @@ function detail() {
   const a = athleteById(state.selectedAthlete) || athletes[0];
   if (!a) return '<p class="muted">No athletes yet. Add athletes in the Input app.</p>';
   const checkins = checkinsForAthlete(a.id);
-  const status = effectiveTier(a, checkins);
-  const auto = readinessTier(checkins);
 
   const head = `
     <div class="detail-head">
-      <h2>${esc(a.name)} <span class="muted small">· ${[a.combatType, a.gender, a.age != null ? a.age + 'y' : null, a.currentWeight != null ? a.currentWeight + ' kg' : null].filter(Boolean).map(esc).join(' · ')}</span></h2>
-      <span class="tier big ${status.cls}">${status.icon} ${status.tier}${status.overridden ? ' ✎ override' : ''}</span>
-    </div>
-    <div class="override-bar"><span class="muted small">Auto readiness: ${auto.icon} ${auto.tier} · showing ${state.tab === 'physio' ? 'Physiological' : state.tab === 'psych' ? 'Psychological' : 'Weekly Trends'} data (read-only)</span></div>`;
+      <h2>${esc(a.name)} <span class="detail-meta">· ${[a.combatType, a.gender, a.age != null ? a.age + 'y' : null, a.currentWeight != null ? a.currentWeight + ' kg' : null].filter(Boolean).map(esc).join(' · ')}</span></h2>
+    </div>`;
 
   if (state.tab === 'psych') return head + psychPanel(a);
   if (state.tab === 'trends') return head + trendsPanel(a);
@@ -216,12 +211,11 @@ function physioPanel(a, checkins) {
   return subBar + panel;
 }
 
-// A reusable "aspect" block: a weekly/daily chart card + a log table, matching
-// the athlete-side History style (chart on top, log below).
-function aspectSection(title, chartHtml, tableHtml) {
+// A reusable "aspect" block: a heading + a log table. Charts now live in the
+// Coach Insights "History" modal, so the main view is tables only.
+function aspectSection(title, tableHtml) {
   return `<section class="panel">
-    ${arguments[3] ? `<div class="panel-head2"><h3>${title}</h3><button type="button" class="hist-link" data-coachhist="${arguments[3]}">History</button></div>` : `<h3>${title}</h3>`}
-    <div class="hist-chart">${chartHtml}</div>
+    <h3>${title}</h3>
     ${tableHtml}
   </section>`;
 }
@@ -446,7 +440,7 @@ function dailyInsightBox(a, checkins) {
 
   // Hydration status describes YESTERDAY (today is still in progress).
   const hydRow = `<span class="tier ${hyd.cls}">${hyd.status}</span>
-    <span class="insight-num">${hyd.yPct}%</span>
+    <span class="pct-highlight ${hyd.cls}">${hyd.yPct}%</span>
     <div class="insight-sub">Yesterday ${esc(hyd.dayLabel)}: ${esc(hyd.yesterday)}</div>
     <div class="insight-sub">Today so far: ${esc(hyd.today)}</div>`;
 
@@ -466,7 +460,10 @@ function dailyInsightBox(a, checkins) {
 
   return `
   <section class="insight-box">
-    <h2>🧠 Coach Insights <span class="muted small">· ${esc(a.name)}</span></h2>
+    <div class="insight-head">
+      <h2>🧠 Coach Insights</h2>
+      <button type="button" class="hist-link insight-hist" data-coachhist="all">📈 History</button>
+    </div>
     ${row('💧 Hydration', hydRow)}
     ${row('😴 Sleep', slp
       ? `<span class="tier ${slp.cls}">${slp.label}</span> <span class="insight-num">${slp.hours} h</span>`
@@ -479,23 +476,15 @@ function dailyInsightBox(a, checkins) {
 /* ---- Daily sub-tab: body mass, sleep, hydration, nutrition ---- */
 function dailyPanel(a, checkins) {
   if (!checkins.length) return `${dailyInsightBox(a, checkins)}<section class="panel"><p class="muted">No daily data yet for this athlete.</p></section>`;
-  const days = groupByDay(checkins);
-
-  // --- series for each daily aspect ---
-  const sleepSeries = days.map((d) => ({ label: d.label, hours: avg(d.items.filter((c) => c.sleep_type !== 'Nap'), (c) => c.sleep_hours) })).filter((d) => d.hours != null);
-  const bmSeries = days.map((d) => ({ label: d.label, kg: avg(d.items, (c) => c.body_mass_kg) })).filter((d) => d.kg != null);
-  // Hydration is per-day in its own store — build a weekly series like the athlete history.
-  const goalMl = hydrationGoalMl(a, 0).total;
-  const last7 = last7Days().map((d) => ({ label: d.label, ml: hydrationMlForDay(a.id, d.key) }));
-
   const calSeries = calorieWeekSeries(a);
-
+  // Charts live in the History modal (opened from Coach Insights). The main
+  // view shows the insight box + the log tables only.
   return `
     ${dailyInsightBox(a, checkins)}
-    ${aspectSection('💧 Hydration', hydrationWeekChart(last7, goalMl), hydrationLogTable(a), 'hydration')}
-    ${aspectSection('🍽️ Nutrition', calorieWeekChart(calSeries), calorieLogTable(calSeries), 'nutrition')}
-    ${aspectSection('⚖️ Body Mass', bodyMassWeekChart(bmSeries), bodyMassLogTable(checkins), 'bodymass')}
-    ${aspectSection('😴 Sleep', sleepChart(sleepSeries), sleepLogTable(checkins), 'sleep')}`;
+    ${aspectSection('💧 Hydration', hydrationLogTable(a))}
+    ${aspectSection('🍽️ Nutrition', calorieLogTable(calSeries))}
+    ${aspectSection('⚖️ Body Mass', bodyMassLogTable(checkins))}
+    ${aspectSection('😴 Sleep', sleepLogTable(checkins))}`;
 }
 
 // Weekly calorie log table (logged vs target vs balance) for the coach.
@@ -531,7 +520,21 @@ function openCoachHistory(kind, a) {
   const checkins = checkinsForAthlete(a.id);
   const days = groupByDay(checkins);
   let title = '', body = '';
-  if (kind === 'hydration') {
+  if (kind === 'all') {
+    // All four weekly charts in one History modal (the charts moved here from
+    // the main view).
+    const goalMl = hydrationGoalMl(a, 0).total;
+    const last7 = last7Days().map((d) => ({ label: d.label, ml: hydrationMlForDay(a.id, d.key) }));
+    const calSeries = calorieWeekSeries(a);
+    const bmSeries = days.map((d) => ({ label: d.label, kg: avg(d.items, (c) => c.body_mass_kg) })).filter((d) => d.kg != null);
+    const sleepSeries = days.map((d) => ({ label: d.label, hours: avg(d.items.filter((c) => c.sleep_type !== 'Nap'), (c) => c.sleep_hours) })).filter((d) => d.hours != null);
+    title = '📈 History';
+    body = `
+      <h3 class="hist-h3">💧 Hydration</h3><div class="hist-chart">${hydrationWeekChart(last7, goalMl)}</div>
+      <h3 class="hist-h3">🍽️ Nutrition</h3><div class="hist-chart">${calorieWeekChart(calSeries)}</div>
+      <h3 class="hist-h3">⚖️ Body Mass</h3><div class="hist-chart">${bodyMassWeekChart(bmSeries)}</div>
+      <h3 class="hist-h3">😴 Sleep</h3><div class="hist-chart">${sleepChart(sleepSeries)}</div>`;
+  } else if (kind === 'hydration') {
     const goalMl = hydrationGoalMl(a, 0).total;
     const last7 = last7Days().map((d) => ({ label: d.label, ml: hydrationMlForDay(a.id, d.key) }));
     title = '💧 Hydration history';
