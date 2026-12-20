@@ -1186,23 +1186,27 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .pain-map-row,
   .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
 
-  /* Daily-log cards on a phone: a clean single-column stack
-     (Hydration · Nutrition · Body Mass · Sleep), each full width. */
-  .dl-grid { grid-template-columns: 1fr !important; gap: 12px; align-items: start; }
-  .dl-grid .dl-card { padding: 14px 14px; }
+  /* Daily-log cards on a phone: the two `.dl-pair` cards (Hydration + Body
+     Mass) sit side by side as the top 2-up row; Sleep + the wider cards span
+     full width below. */
+  .dl-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; align-items: start; }
+  .dl-grid > * { grid-column: 1 / -1; order: 3; } /* full width, normal order */
+  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* top 2-up row */
+  .dl-grid .dl-sleep { order: 2; }                 /* Sleep right below the pair */
+  .dl-grid .dl-card { padding: 13px 12px; }
   .dl-card-head h3 { font-size: 16px; }
 
-  /* Body Mass gets breathing room: larger number + taller slider. */
-  .dl-mass { padding: 18px 16px; gap: 16px; }
-  .dl-mass .mass-number { font-size: 30px !important; }
-  .dl-mass .mass-slider { height: 38px; }
-  .dl-mass .dl-change-row { grid-template-columns: 1fr 1fr; }
+  /* Paired (half-width) cards: stack inner rows so they fit a half column. */
+  .dl-pair .dl-two { grid-template-columns: 1fr; }
+  .dl-pair .dl-change-row { grid-template-columns: 1fr; }
+  .dl-mass .mass-number { font-size: 26px !important; }
+  .dl-mass .mass-slider { height: 34px; }
 
-  /* Sleep gets more space too: roomier padding + taller slider + gaps. */
-  .dl-sleep { padding: 18px 16px; gap: 18px; }
-  .dl-sleep .slider-field { gap: 12px; margin: 4px 0; }
-  .dl-sleep .big-slider { height: 40px; }
-  .dl-sleep .dl-total-value { font-size: 22px; }
+  /* Sleep gets a bit MORE space: full width, roomy padding, tall slider. */
+  .dl-sleep { padding: 20px 18px; gap: 20px; }
+  .dl-sleep .slider-field { gap: 14px; margin: 6px 0; }
+  .dl-sleep .big-slider { height: 42px; }
+  .dl-sleep .dl-total-value { font-size: 24px; }
 
   /* Charts never overflow the card */
   .charts { gap: 12px; }
