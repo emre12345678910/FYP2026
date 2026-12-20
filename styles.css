@@ -1191,8 +1191,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
      full width below. */
   .dl-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; align-items: start; }
   .dl-grid > * { grid-column: 1 / -1; order: 3; } /* full width, normal order */
-  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* top 2-up row */
-  .dl-grid .dl-sleep { order: 2; }                 /* Sleep right below the pair */
+  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* Hydration + Sleep: top 2-up row */
+  /* Body Mass spans the FULL width on its own row (right under the top pair)
+     so its slider is wide enough to actually drag. */
+  .dl-grid .dl-mass { grid-column: 1 / -1 !important; order: 2; }
   .dl-grid .dl-card { padding: 13px 12px; }
   .dl-card-head h3 { font-size: 16px; }
 
@@ -1200,16 +1202,17 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .dl-pair .dl-two { grid-template-columns: 1fr; }
   .dl-pair .dl-change-row { grid-template-columns: 1fr; }
 
-  /* Body Mass gets a bit more space inside its half-width card. */
-  .dl-mass { padding: 18px 14px; gap: 16px; }
-  .dl-mass .mass-field { gap: 14px; }
-  .dl-mass .mass-number { font-size: 26px !important; }
-  .dl-mass .mass-slider { height: 34px; }
-  .dl-mass .mass-slide-range { margin-top: 2px; }
+  /* Body Mass: full-width card with lots of room so the slider is long and
+     easy to drag. */
+  .dl-mass { padding: 22px 18px; gap: 20px; }
+  .dl-mass .mass-field { gap: 18px; }
+  .dl-mass .mass-number { font-size: 32px !important; }
+  .dl-mass .mass-slider { height: 44px; }          /* tall, full-width track */
+  .dl-mass .mass-slide-range { margin-top: 4px; font-size: 13px; }
 
-  /* Sleep gets a bit MORE space: full width, roomy padding, tall slider. */
-  .dl-sleep { padding: 20px 18px; gap: 20px; }
-  .dl-sleep .slider-field { gap: 14px; margin: 6px 0; }
+  /* Sleep (half-width pair card): comfortable padding + tall slider. */
+  .dl-sleep { padding: 14px 12px; gap: 14px; }
+  .dl-sleep .slider-field { gap: 12px; margin: 4px 0; }
   .dl-sleep .big-slider { height: 42px; }
   .dl-sleep .dl-total-value { font-size: 24px; }
 
