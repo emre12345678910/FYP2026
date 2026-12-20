@@ -816,20 +816,20 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .cal-breakdown { margin-top: -2px; }
 .cal-target-row { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .cal-goal-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cal-goal-label { font-size: 13px; font-weight: 700; color: var(--text); }
-.cal-target-num { width: 110px; background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 15px; font-family: inherit; }
-.cal-goal-reset { font-size: 12px; padding: 7px 10px; }
+.cal-goal-label { font-size: 16px; font-weight: 700; color: var(--text); }
+.cal-target-num { width: 130px; background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 12px 12px; font-size: 20px; font-weight: 700; font-family: inherit; }
+.cal-goal-reset { font-size: 14px; padding: 10px 14px; }
 .grams-row { flex-direction: column; align-items: flex-start; gap: 8px; }
 .grams-input { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .grams-input input { width: 90px; background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 15px; font-family: inherit; }
 .grams-step { padding: 6px 10px; }
 .cal-scale { display: flex; justify-content: space-between; align-items: center; }
 .cal-scale span:nth-child(2) { text-align: center; }
-.food-search { background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; width: 100%; }
+.food-search { background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 16px; font-family: inherit; width: 100%; }
 .food-search:focus { outline: none; border-color: var(--blue); }
 
 
-.nutri-toggle { align-self: flex-start; }
+.nutri-toggle { align-self: stretch; font-size: 16px; font-weight: 700; padding: 12px 16px; }
 
 /* Two-column food log + estimator */
 .nutri-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -853,7 +853,7 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 
 /* HPB food database list */
 .food-db { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
-.food-db-item { text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; font-size: 14px; cursor: pointer; }
+.food-db-item { text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 12px 16px; font-size: 16px; cursor: pointer; }
 .food-db-item:hover { border-color: var(--muted); }
 .food-db-item.sel { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; color: var(--blue); }
 
@@ -1006,7 +1006,7 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   /* ------------------------------------------------------------------ *
    * 1. Base size + readable text
    * ------------------------------------------------------------------ */
-  :root { font-size: 17px; }                 /* lifts all rem-based text */
+  :root { font-size: 18px; }                 /* lifts all rem-based text */
 
   /* Raise the common small fixed-px text groups so nothing is tiny.    */
   .small, .muted.small, .hint,
@@ -1021,12 +1021,24 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .hist-link, .link-del, .link-btn, .injury-more-link,
   .filter-btn, .ov-btn, .bm-view-btn,
   .cal-slider-label, .cal-unit, .cal-balance .tier,
-  .food-db-item, .food-db-meta, .food-item-note, .food-item-kcal,
-  .alert, .override-label { font-size: 14.5px; }
+  .food-db-meta,
+  .alert, .override-label { font-size: 15.5px; }
+
+  /* Headings + key controls bigger so everything is easy to read on a phone. */
+  h2 { font-size: 22px; }
+  h3 { font-size: 18px; }
+  .dl-card-head h3 { font-size: 18px; }
+  .dl-card-head h4 { font-size: 17px; }
+  .subtab { font-size: 15.5px; padding: 11px 16px; }
+  .ghost { font-size: 15px; padding: 11px 14px; }
+  .food-db-item { font-size: 16px; }
+  .food-item-note { font-size: 16px; }
+  .food-item-kcal { font-size: 17px; }
+  .nutri-col-head h4 { font-size: 17px; }
 
   /* Tables: readable + stop iOS zoom; they still scroll in .table-wrap. */
-  .data-table { font-size: 14px; }
-  .data-table th, .data-table td { padding: 8px 9px; }
+  .data-table { font-size: 15px; }
+  .data-table th, .data-table td { padding: 9px 10px; }
 
   input, select, textarea { font-size: 16px; }  /* 16px = no iOS focus-zoom */
 
@@ -1067,8 +1079,8 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   main { padding: 14px 12px 64px; }
   .panel { padding: 14px 14px; border-radius: 10px; }
   .daily-log-head { flex-direction: column; align-items: stretch; gap: 10px; }
-  .daily-title { font-size: 24px; }
-  .daily-title-sub { font-size: 15px; }
+  .daily-title { font-size: 28px; }
+  .daily-title-sub { font-size: 16px; }
   .save-log-btn { width: 100%; }
   h2 { font-size: 19px; }
 

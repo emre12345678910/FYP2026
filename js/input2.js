@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=61';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=61';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=61';
+} from './store.js?v=62';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=62';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=62';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -189,6 +189,7 @@ function render() {
   if (state.section === 'mental') { bindMental(a); return; }
   // Physiological section
   if (state.physioSub === 'daily') bindDaily(a);
+  else if (state.physioSub === 'injury') bindInjury(a);
   else bindTraining(a);
 }
 
@@ -198,8 +199,12 @@ function physioSection(a) {
     <div class="subtabs">
       <button class="subtab ${state.physioSub === 'daily' ? 'active' : ''}" data-sub="daily">📅 Daily log</button>
       <button class="subtab ${state.physioSub === 'training' ? 'active' : ''}" data-sub="training">🔥 Training log</button>
+      <button class="subtab ${state.physioSub === 'injury' ? 'active' : ''}" data-sub="injury">🤕 Injury</button>
     </div>`;
-  return subBar + (state.physioSub === 'daily' ? dailyLog(a) : trainingLog(a));
+  const view = state.physioSub === 'training' ? trainingLog(a)
+    : state.physioSub === 'injury' ? injuryLog(a)
+    : dailyLog(a);
+  return subBar + view;
 }
 
 function bindShell() {
@@ -247,8 +252,7 @@ function dailyLog(a) {
   <div class="daily-log">
     <div class="daily-log-head">
       <div>
-        <h1 class="daily-title">Physiological <span class="daily-title-sub">· Daily log</span></h1>
-        <p class="daily-sub">BOXING · TRAIN · RECOVER · REPEAT · ${esc(a.name)}</p>
+        <h1 class="daily-title">Daily log</h1>
       </div>
       <button class="save-log-btn primary" type="submit" form="daily-form">Save Log</button>
     </div>
@@ -319,14 +323,12 @@ function trainingLog(a) {
   <div class="daily-log">
     <div class="daily-log-head">
       <div>
-        <h1 class="daily-title">Physiological <span class="daily-title-sub">· Training log</span></h1>
-        <p class="daily-sub">BOXING · TRAIN · RECOVER · REPEAT · ${esc(a.name)}</p>
+        <h1 class="daily-title">Training log</h1>
       </div>
       <button class="save-log-btn primary" type="submit" form="training-form">Save Log</button>
     </div>
 
     <form id="training-form" class="dl-grid">
-      <!-- Training Load + Pain nested under Training -->
       <section class="dl-card dl-wide">
         <div class="dl-card-head"><h3>Training Load &amp; Intensity</h3><a href="#" class="hist-link" data-history="training">History</a></div>
         <div class="dl-row-fields">
@@ -344,12 +346,32 @@ function trainingLog(a) {
           <div class="slider-scale"><span>0 min</span><span>2 h</span><span>4 h</span></div>
           <input type="hidden" name="duration_mins" id="duration-mins" value="">
         </div>
-
-        ${painInjurySection()}
       </section>
 
       <div class="form-actions dl-wide">
         <button type="submit" class="primary">Save training log</button>
+        <span id="save-msg" class="save-msg"></span>
+      </div>
+    </form>
+  </div>`;
+}
+
+/* ============================== INJURY LOG ============================== */
+// The Injury section lives in its OWN sub-tab (next to Training log) with its
+// own form + save, so pain/injury is logged independently of training load.
+function injuryLog(a) {
+  return `
+  <div class="daily-log">
+    <div class="daily-log-head">
+      <div><h1 class="daily-title">Injury</h1></div>
+      <button class="save-log-btn primary" type="submit" form="injury-form">Save Log</button>
+    </div>
+    <form id="injury-form" class="dl-grid">
+      <section class="dl-card dl-wide">
+        ${painInjurySection()}
+      </section>
+      <div class="form-actions dl-wide">
+        <button type="submit" class="primary">Save injury log</button>
         <span id="save-msg" class="save-msg"></span>
       </div>
     </form>
@@ -812,7 +834,7 @@ function napLogTable(checkins) {
 
 function openHistory(kind, a) {
   const checkins = checkinsForAthlete(a.id);
-  const sub = 'BOXING · TRACK · RECOVER · REPEAT';
+  const sub = esc(a.name);
 
   if (kind === 'hydration') {
     const days = last7Days();
@@ -1040,7 +1062,7 @@ function openBodyMass(a) {
       <button class="primary bm-log-btn" id="bm-log">+ Log Body Mass</button>
     </div>`;
 
-  historyModal('Body Mass', 'BOXING · TRACK · RECOVER · REPEAT', body);
+  historyModal('Body Mass', esc(a.name), body);
 
   // Wire up the goal selector (re-renders the modal) and the log button.
   const goalSel = document.getElementById('bm-goal');
@@ -1325,6 +1347,26 @@ function bindTraining(a) {
     showDur();
   }
 
+  // History links
+  root.querySelectorAll('[data-history]').forEach((lnk) =>
+    lnk.addEventListener('click', (e) => { e.preventDefault(); openHistory(lnk.dataset.history, a); }));
+
+  const form = root.querySelector('#training-form');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const num = (k) => (f.get(k) !== '' && f.get(k) != null ? Number(f.get(k)) : null);
+    const str = (k) => (f.get(k) ? String(f.get(k)).trim() : '');
+    saveCheckin({
+      athleteId: a.id,
+      srpe: num('srpe'), intensity_level: str('intensity_level') || null, duration_mins: num('duration_mins'),
+    }, a);
+    flashSaved(form, '✓ Training log saved (SGT)');
+  });
+}
+
+// Injury sub-tab: body-map picker + pain scale + injury report, own form.
+function bindInjury(a) {
   // Body-map view toggle (Front / Back).
   root.querySelectorAll('[data-bmview]').forEach((b) => b.addEventListener('click', () => {
     state.pain.view = b.dataset.bmview; render();
@@ -1340,7 +1382,6 @@ function bindTraining(a) {
     if (regionInput) regionInput.value = r ? r.key : '';
     if (regionLabelEl) regionLabelEl.textContent = r ? r.name : 'None';
     if (sideSel && r && r.side) sideSel.value = r.side; // prefill side for L/R regions
-    // Re-highlight the selected blob without losing other field values.
     root.querySelectorAll('.bodymap .bm-region').forEach((n) => n.classList.remove('sel'));
     el.classList.add('sel');
   }));
@@ -1349,7 +1390,8 @@ function bindTraining(a) {
   root.querySelectorAll('[data-history]').forEach((lnk) =>
     lnk.addEventListener('click', (e) => { e.preventDefault(); openHistory(lnk.dataset.history, a); }));
 
-  const form = root.querySelector('#training-form');
+  const form = root.querySelector('#injury-form');
+  if (!form) return;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(form);
@@ -1357,18 +1399,14 @@ function bindTraining(a) {
     const str = (k) => (f.get(k) ? String(f.get(k)).trim() : '');
     saveCheckin({
       athleteId: a.id,
-      srpe: num('srpe'), intensity_level: str('intensity_level') || null, duration_mins: num('duration_mins'),
-      // Pain monitoring — single 0–10 pain scale (stored as pain_score and
-      // mirrored to pain_rest for the dashboard/region trend readers).
       pain_region: str('pain_region') || null, pain_side: str('pain_side') || null,
       pain_score: num('pain_rest'), pain_rest: num('pain_rest'),
       pain_symptoms: f.getAll('pain_symptom'), pain_period: str('pain_period') || null,
-      // Injury report
       injury_when: str('injury_when') || null, injury_status: str('injury_status') || null,
       pain_description: str('pain_description') || null, pain_actions: str('pain_actions') || null,
     }, a);
     state.pain.region = null; // reset picker after save
-    flashSaved(form, '✓ Training log saved (SGT)');
+    flashSaved(form, '✓ Injury log saved (SGT)');
   });
 }
 
