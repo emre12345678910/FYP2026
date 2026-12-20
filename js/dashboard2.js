@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=70';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=70';
+} from './store.js?v=71';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=71';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=70';
+} from './charts.js?v=71';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=70';
+} from './psych.js?v=71';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -245,19 +245,18 @@ function hydrationInsight(a) {
   const tMl = hydrationMlForDay(a.id, todayKey);
   const yPct = goal > 0 ? Math.round((yMl / goal) * 100) : 0;
   const tPct = goal > 0 ? Math.round((tMl / goal) * 100) : 0;
-  const met = yMl >= goal;                       // did they hit yesterday's goal?
-  const dayLabel = yKey.slice(5).replace('-', '/');
-  // Status describes YESTERDAY (a full day is only complete once it's over).
-  // Never use the word "Dehydrated" — use goal-met language.
-  const status = met ? 'Goal met' : (yPct >= 70 ? 'Near goal' : 'Below goal');
-  const cls = met ? 'green' : (yPct >= 70 ? 'yellow' : 'red');
+  const rec = getHydrationForDay(a.id, todayKey);   // today's fluid-timing ticks
+  // The MAIN figure is TODAY's hydration (goal-met language, never "dehydrated").
+  const met = tMl >= goal;
+  const status = met ? 'Goal met' : (tPct >= 70 ? 'Near goal' : 'Below goal');
+  const cls = met ? 'green' : (tPct >= 70 ? 'yellow' : 'red');
   return {
     status, cls,
-    dayLabel,                                     // the date the status refers to
     yPct, tPct,
-    yesterdayDetail: `${yMl} / ${goal} ml (${yPct}%)`,
-    yesterday: `${yMl} / ${goal} ml — ${yPct}% of goal`,
-    today: `${tMl} / ${goal} ml — ${tPct}% so far today`,
+    today: `${tMl} / ${goal} ml — ${tPct}% of goal`,
+    yesterday: `${yMl} / ${goal} ml (${yPct}%)`,
+    yLabel: yKey.slice(5).replace('-', '/'),
+    fluidPre: rec.fluidPre, fluidDuring: rec.fluidDuring,
   };
 }
 
@@ -439,10 +438,13 @@ function dailyInsightBox(a, checkins) {
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
 
   // Hydration status describes YESTERDAY (today is still in progress).
+  // Main hydration figure = TODAY; the % is a highlighted red pill.
+  const tick = (ok) => ok ? '<span class="fluid-yes">✓</span>' : '<span class="fluid-no">✗</span>';
   const hydRow = `<span class="tier ${hyd.cls}">${hyd.status}</span>
-    <span class="pct-highlight ${hyd.cls}">${hyd.yPct}%</span>
-    <div class="insight-sub">Yesterday ${esc(hyd.dayLabel)}: ${esc(hyd.yesterday)}</div>
-    <div class="insight-sub">Today so far: ${esc(hyd.today)}</div>`;
+    <span class="pct-highlight red">${hyd.tPct}%</span>
+    <div class="insight-sub">Today: ${esc(hyd.today)}</div>
+    <div class="insight-sub">Yesterday ${esc(hyd.yLabel)}: ${esc(hyd.yesterday)}</div>
+    <div class="insight-sub">Fluid before training ${tick(hyd.fluidPre)} · during training ${tick(hyd.fluidDuring)}</div>`;
 
   // Body mass: the change in weight + on-track-to-goal.
   const bmRow = bm

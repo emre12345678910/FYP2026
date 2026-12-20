@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=70';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=71';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -383,11 +383,29 @@ export function hydrationMlForDay(athleteId, sgtDayKey) {
   return rec ? (rec.ml || 0) : 0;
 }
 
-// Normalises a stored record to the current shape ({ ml, taps, entries[] }),
-// tolerating older records that only had { ml, taps }.
+// Normalises a stored record to the current shape
+// ({ ml, taps, entries[], fluidPre, fluidDuring }), tolerating older records.
 function normHydration(rec) {
-  if (!rec) return { ml: 0, taps: 0, entries: [] };
-  return { ml: rec.ml || 0, taps: rec.taps || 0, entries: rec.entries || [] };
+  if (!rec) return { ml: 0, taps: 0, entries: [], fluidPre: false, fluidDuring: false };
+  return {
+    ml: rec.ml || 0, taps: rec.taps || 0, entries: rec.entries || [],
+    fluidPre: !!rec.fluidPre, fluidDuring: !!rec.fluidDuring,
+  };
+}
+
+// Self-reported fluid-timing ticks for TODAY: did the athlete drink fluid
+// before / during training (per their weight-based target)? `which` is
+// 'fluidPre' or 'fluidDuring'. Stored on today's hydration record.
+export function setFluidFlag(athleteId, which, value) {
+  if (which !== 'fluidPre' && which !== 'fluidDuring') return;
+  const day = sgtNow().date;
+  const store = getHydrationStore();
+  const key = `${athleteId}|${day}`;
+  const rec = normHydration(store[key]);
+  rec[which] = !!value;
+  store[key] = rec;
+  persist(HYDRATION_KEY, JSON.stringify(store));
+  return { ...rec };
 }
 
 // Returns today's (SGT) hydration record for an athlete:
