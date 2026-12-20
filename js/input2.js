@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=63';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=63';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=63';
+} from './store.js?v=64';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=64';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=64';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -291,11 +291,6 @@ function dailyLog(a) {
         <label class="dl-field">Type of sleep
           <select name="sleep_type"><option value="Overnight">Overnight sleep</option><option value="Nap">Nap</option></select>
         </label>
-        <div class="dl-two">
-          <label class="dl-field">Sleep Time<div class="time-row"><input type="time" name="sleep_start" id="sleep-start"><button type="button" class="ghost sleep-now" data-target="sleep-start">now</button></div></label>
-          <label class="dl-field">Wake Up<div class="time-row"><input type="time" name="sleep_end" id="sleep-end"><button type="button" class="ghost sleep-now" data-target="sleep-end">now</button></div></label>
-        </div>
-        <div class="sleep-or"><span class="muted small">— or slide the amount —</span></div>
         <div class="slider-field">
           <div class="slider-readout"><span class="dl-field-label">Total sleep</span><span class="dl-total-value" id="sleep-hours-display">—</span></div>
           <input type="range" class="big-slider" id="sleep-amt-slider" min="0" max="14" step="0.25" value="0" aria-label="Hours of sleep">
@@ -1210,21 +1205,15 @@ function bindDaily(a) {
   bindHydration(a);
   bindNutrition(a);
 
-  // Sleep tracker — two ways to enter: (a) Sleep Time + Wake Up, or
-  // (b) slide the total amount. The slider takes priority when it's > 0.
-  const sleepStart = root.querySelector('#sleep-start');
-  const sleepEnd = root.querySelector('#sleep-end');
+  // Sleep tracker — the amount is entered with a single slider.
   const sleepHours = root.querySelector('#sleep-hours');
   const sleepMinutes = root.querySelector('#sleep-minutes');
   const sleepSlider = root.querySelector('#sleep-amt-slider');
   const sleepDisp = root.querySelector('#sleep-hours-display');
 
-  // Total minutes from whichever input is used. A non-zero slider wins;
-  // otherwise fall back to the start/end times.
   function currentSleepMins() {
     const sv = sleepSlider && sleepSlider.value !== '' ? Number(sleepSlider.value) : 0;
-    if (sv > 0) return Math.round(sv * 60);
-    return sleepMinutesBetween(sleepStart && sleepStart.value, sleepEnd && sleepEnd.value);
+    return sv > 0 ? Math.round(sv * 60) : null;
   }
   function recalcSleep() {
     const mins = currentSleepMins();
@@ -1235,38 +1224,20 @@ function bindDaily(a) {
       sleepDisp.classList.toggle('short', mins < 360);
     } else { sleepHours.value = ''; sleepMinutes.value = ''; sleepDisp.textContent = '—'; sleepDisp.classList.remove('short'); }
   }
-  root.querySelectorAll('.sleep-now').forEach((b) => b.addEventListener('click', () => {
-    const target = root.querySelector('#' + b.dataset.target);
-    const now = new Date();
-    target.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    // Switching to time-based entry clears the slider amount.
-    if (sleepSlider) sleepSlider.value = 0;
-    recalcSleep();
-  }));
-  if (sleepStart) sleepStart.addEventListener('change', () => { if (sleepSlider) sleepSlider.value = 0; recalcSleep(); });
-  if (sleepEnd) sleepEnd.addEventListener('change', () => { if (sleepSlider) sleepSlider.value = 0; recalcSleep(); });
-  // Sliding the amount clears the start/end times (the two methods are exclusive).
-  if (sleepSlider) sleepSlider.addEventListener('input', () => {
-    if (sleepStart) sleepStart.value = ''; if (sleepEnd) sleepEnd.value = '';
-    recalcSleep();
-  });
+  if (sleepSlider) sleepSlider.addEventListener('input', recalcSleep);
 
-  // "Record sleep" button — log just the sleep (no need to fill the whole
-  // daily form). Accepts either entry method.
+  // "Record sleep" button — log just the sleep (no need to fill the whole form).
   const sleepRecordBtn = root.querySelector('#sleep-record');
   if (sleepRecordBtn) sleepRecordBtn.addEventListener('click', () => {
     recalcSleep();
     const sleepType = root.querySelector('[name="sleep_type"]');
     const mins = currentSleepMins();
-    if (mins == null) { alert('Slide the amount of sleep, or set a Sleep Time and Wake Up time.'); return; }
-    const amountOnly = sleepSlider && Number(sleepSlider.value) > 0;
+    if (mins == null) { alert('Slide the amount of sleep first.'); return; }
     saveCheckin({
       athleteId: a.id,
       sleep_type: (sleepType && sleepType.value) || 'Overnight',
       sleep_hours: Math.round((mins / 60) * 10) / 10,
       sleep_minutes: Number(mins),
-      sleep_start: amountOnly ? null : ((sleepStart && sleepStart.value) || null),
-      sleep_end: amountOnly ? null : ((sleepEnd && sleepEnd.value) || null),
     }, a);
     const msg = root.querySelector('#sleep-record-msg');
     if (msg) { msg.textContent = `✓ Sleep recorded (${formatHoursMinutes(mins)})`; msg.classList.add('show'); }
@@ -1326,7 +1297,6 @@ function bindDaily(a) {
       athleteId: a.id,
       body_mass_kg: num('body_mass_kg'),
       sleep_type: str('sleep_type') || null, sleep_hours: num('sleep_hours'), sleep_minutes: num('sleep_minutes'),
-      sleep_start: str('sleep_start') || null, sleep_end: str('sleep_end') || null,
     }, a);
     flashSaved(form, '✓ Daily log saved (SGT)');
   });
