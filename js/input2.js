@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=59';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=59';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=59';
+} from './store.js?v=60';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=60';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=60';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -270,12 +270,6 @@ function dailyLog(a) {
           </div>
           <input type="range" min="${massSlideMin}" max="${massSlideMax}" step="0.1" id="body-mass-slider" class="mass-slider" value="${massCenter}" aria-label="Body mass in kilograms">
           <div class="mass-slide-range"><span>${massSlideMin} kg</span><span>${massSlideMax} kg</span></div>
-          <div class="mass-steppers">
-            <button type="button" class="mass-step" data-massdelta="-0.5">−0.5</button>
-            <button type="button" class="mass-step" data-massdelta="-0.1">−0.1</button>
-            <button type="button" class="mass-step" data-massdelta="0.1">+0.1</button>
-            <button type="button" class="mass-step" data-massdelta="0.5">+0.5</button>
-          </div>
         </div>
         <div class="dl-field-static">
           <span class="dl-field-label">Previous Weight</span>
@@ -288,7 +282,7 @@ function dailyLog(a) {
       </section>
 
       <!-- Sleep -->
-      <section class="dl-card">
+      <section class="dl-card dl-sleep">
         <div class="dl-card-head"><h3>Sleep</h3><a href="#" class="hist-link" data-history="sleep">History</a></div>
         <label class="dl-field">Type of sleep
           <select name="sleep_type"><option value="Overnight">Overnight sleep</option><option value="Nap">Nap</option></select>
@@ -737,8 +731,12 @@ function hydrationCard(a) {
   return `
   <section class="dl-card dl-pair">
     <div class="dl-card-head"><h3>Hydration</h3><a href="#" class="hist-link" data-history="hydration">History</a></div>
+    <div class="hydration-stats">
+      <div class="hydration-stat"><span class="hydration-stat-k">Consumed</span><span class="hydration-stat-v">${litres(today.ml)}</span></div>
+      <div class="hydration-stat"><span class="hydration-stat-k">Goal</span><span class="hydration-stat-v">${litres(goal)}</span></div>
+      <div class="hydration-stat"><span class="hydration-stat-k">Progress</span><span class="hydration-stat-v ${barCls === 'full' ? 'green' : ''}">${pct}%</span></div>
+    </div>
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
-    <div class="hydration-summary"><span class="muted small">Consumed / Goal</span><strong>${litres(today.ml)} / ${litres(goal)}</strong></div>
     <div class="hydration-controls">
       <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
       <button class="bottle-btn primary" id="bottle-add" type="button" title="Tap each time you finish a bottle (+${bottleMl} ml)">🍶 +1 bottle</button>
@@ -1283,14 +1281,6 @@ function bindDaily(a) {
       changeEl.className = cls; pctEl.className = cls;
     };
 
-    // Push a value into both the number box and the slider, then recompute.
-    const setValue = (v) => {
-      const val = round1(clamp(v));
-      bodyMassInput.value = val;
-      if (slider) slider.value = val;
-      recalc();
-    };
-
     // Typing in the number box moves the slider (only when it's a real number).
     bodyMassInput.addEventListener('input', () => {
       const v = bodyMassInput.value;
@@ -1299,16 +1289,6 @@ function bindDaily(a) {
     });
     // Dragging the slider updates the number box.
     if (slider) slider.addEventListener('input', () => { bodyMassInput.value = round1(Number(slider.value)); recalc(); });
-
-    // +/- stepper buttons. If nothing is entered yet, start from the slider's
-    // current position (seeded to the previous weight) before stepping.
-    root.querySelectorAll('[data-massdelta]').forEach((btn) => btn.addEventListener('click', () => {
-      const delta = Number(btn.dataset.massdelta);
-      const base = bodyMassInput.value !== '' && !Number.isNaN(Number(bodyMassInput.value))
-        ? Number(bodyMassInput.value)
-        : (slider ? Number(slider.value) : (prev != null ? prev : 70));
-      setValue(base + delta);
-    }));
   }
 
   // History links
