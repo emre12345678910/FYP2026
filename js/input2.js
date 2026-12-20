@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=60';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=60';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=60';
+} from './store.js?v=61';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=61';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=61';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -174,7 +174,7 @@ function render() {
         <button class="ghost" id="add-athlete" title="Add a new athlete">+ New</button>
         ${profileChip(a)}
       </div>
-      <div class="tz">🕒 SGT (UTC+8) · ${syncBadge()}</div>
+      <div class="tz">${syncBadge()}</div>
       <div class="data-actions">
         <a class="ghost" href="dashboard.html" title="Open the coach dashboard">📊 Dashboard →</a>
       </div>
@@ -239,10 +239,10 @@ function dailyLog(a) {
   // from being twitchy over the full 30-150 range; step 0.1 so each slide
   // nudges by 0.1 kg. The +/- buttons and typing still work for any value.
   const massCenter = prevMass != null ? prevMass : 70;
-  // A tight ±5 kg window around the last weight = low slider sensitivity
-  // (each drag moves only a little); the +/- buttons give fine 0.1 control.
-  const massSlideMin = Math.max(30, Math.round((massCenter - 5) * 2) / 2);
-  const massSlideMax = Math.min(150, Math.round((massCenter + 5) * 2) / 2);
+  // A very tight ±3 kg window around the last weight = low slider sensitivity
+  // (a drag barely moves the number); typing still accepts any value.
+  const massSlideMin = Math.max(30, Math.round((massCenter - 3) * 2) / 2);
+  const massSlideMax = Math.min(150, Math.round((massCenter + 3) * 2) / 2);
   return `
   <div class="daily-log">
     <div class="daily-log-head">
@@ -260,7 +260,7 @@ function dailyLog(a) {
       ${nutritionCard(a)}
 
       <!-- Body Mass -->
-      <section class="dl-card dl-pair">
+      <section class="dl-card dl-mass">
         <div class="dl-card-head"><h3>Body Mass</h3><a href="#" class="hist-link" data-history="bodymass">History</a></div>
         <div class="dl-field mass-field">
           <span class="dl-field-label">Current Weight (kg)</span>
@@ -282,7 +282,7 @@ function dailyLog(a) {
       </section>
 
       <!-- Sleep -->
-      <section class="dl-card dl-sleep">
+      <section class="dl-card dl-pair">
         <div class="dl-card-head"><h3>Sleep</h3><a href="#" class="hist-link" data-history="sleep">History</a></div>
         <label class="dl-field">Type of sleep
           <select name="sleep_type"><option value="Overnight">Overnight sleep</option><option value="Nap">Nap</option></select>
@@ -658,11 +658,13 @@ function nutritionCard(a) {
       <!-- Total consumed = logged meals + quick-entry. Drag the slider or type
            a total; it can't go BELOW the logged-meal total, so it never
            subtracts meals. The slider colours amber→green→red by proximity. -->
-      <label class="cal-slider-label" for="cal-slider">Total calories consumed <span class="muted small">(logged meals + quick-entry — drag or type to add)</span></label>
+      <label class="cal-slider-label" for="cal-slider">Total calories consumed <span class="muted small">(logged meals + quick-entry — drag to add)</span></label>
+      <div class="cal-live-wrap">
+        <span class="cal-live-total" id="cal-live-total" style="color:${calColor}">${kcalFmt(consumed)}</span>
+        <span class="cal-live-unit">kcal</span>
+      </div>
       <div class="cal-slider-row">
-        <input type="range" class="cal-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="10" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
-        <input type="number" class="cal-manual-num" id="cal-manual-num" min="${foodTotal}" step="10" value="${consumed || ''}" placeholder="0" data-food-floor="${foodTotal}" aria-label="Total calories consumed">
-        <span class="muted small">kcal</span>
+        <input type="range" class="cal-slider big-slider" id="cal-slider" min="0" max="${SLIDER_MAX}" step="10" value="${Math.min(SLIDER_MAX, consumed)}" data-food-floor="${foodTotal}" style="accent-color:${calColor}" aria-label="Total calories consumed">
       </div>
       <div class="cal-breakdown muted small">Logged meals: ${kcalFmt(foodTotal)} kcal${foodTotal > 0 ? ' (minimum — can’t go below this)' : ''} · Quick-entry: +${kcalFmt(manual)} kcal · <strong>Total: ${kcalFmt(consumed)} kcal</strong></div>
 
@@ -1080,19 +1082,16 @@ function bindNutrition(a) {
   // quick-entry portion = max(0, value − foodFloor) — so logged meals always
   // count and can never be subtracted.
   const slider = root.querySelector('#cal-slider');
-  const manualNum = root.querySelector('#cal-manual-num');
-  if (slider && manualNum) {
+  const liveTotal = root.querySelector('#cal-live-total');
+  if (slider) {
     const floor = Number(slider.dataset.foodFloor) || 0;
     const clamp = (v) => Math.max(floor, Number(v) || 0);     // never below logged meals
+    // Drag → update the big number live; release → save the quick-entry amount.
     slider.addEventListener('input', () => {
       if (Number(slider.value) < floor) slider.value = floor; // can't drag under the floor
-      manualNum.value = slider.value;
+      if (liveTotal) liveTotal.textContent = Number(slider.value).toLocaleString('en-US');
     });
     slider.addEventListener('change', () => { setManualKcal(a.id, clamp(slider.value) - floor); render(); });
-    manualNum.addEventListener('change', () => { setManualKcal(a.id, clamp(manualNum.value) - floor); render(); });
-  } else if (manualNum) {
-    const floor = Number(manualNum.dataset.foodFloor) || 0;
-    manualNum.addEventListener('change', () => { setManualKcal(a.id, Math.max(floor, Number(manualNum.value) || 0) - floor); render(); });
   }
 
   // Editable calorie GOAL: type any target directly.
