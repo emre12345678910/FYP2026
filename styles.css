@@ -809,7 +809,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .cal-slider { flex: 1 1 auto; accent-color: var(--accent); cursor: pointer; }
 .cal-slider-label { font-size: 15px; font-weight: 700; color: var(--text); }
 .cal-slider-row { display: flex; align-items: center; gap: 10px; }
-.cal-manual-num { width: 96px; background: #0e141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 15px; font-family: inherit; }
+/* Big live kcal total (no input box) driven by the slider. */
+.cal-live-wrap { display: flex; align-items: baseline; gap: 8px; }
+.cal-live-total { font-size: 42px; font-weight: 800; line-height: 1; transition: color .2s; }
+.cal-live-unit { font-size: 18px; font-weight: 700; color: var(--muted); }
 .cal-breakdown { margin-top: -2px; }
 .cal-target-row { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .cal-goal-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1086,21 +1089,23 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .pain-map-row,
   .pain-box .pain-map-coach { grid-template-columns: 1fr !important; }
 
-  /* Daily-log cards: two per row on a phone. By default a card spans the
-     full width; the two cards tagged `.dl-pair` (Hydration + Body Mass) sit
-     side by side using CSS `order` so the pair is adjacent regardless of
-     source order. */
+  /* Daily-log cards on a phone: the two `.dl-pair` cards (Hydration + Sleep)
+     sit side by side as the top 2-up row; Body Mass gets its own FULL-width
+     card right below (more room), then the rest full width. */
   .dl-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; align-items: start; }
-  .dl-grid > * { grid-column: 1 / -1; order: 3; } /* full width, after sleep */
-  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* Hydration + Body Mass: top 2-up row */
-  .dl-grid .dl-sleep { order: 2; }                /* Sleep sits right below the pair */
+  .dl-grid > * { grid-column: 1 / -1; order: 3; } /* full width, normal */
+  .dl-grid .dl-pair { grid-column: span 1; order: 1; } /* top 2-up row */
+  .dl-grid .dl-mass { grid-column: 1 / -1; order: 2; } /* Body Mass: big, full width, below the pair */
   .dl-grid .dl-card { padding: 13px 12px; }
   .dl-card-head h3 { font-size: 16px; }
-  /* Make the paired cards fit a half column. */
+  /* Paired (half-width) cards: stack their inner time pair. */
   .dl-pair .dl-two { grid-template-columns: 1fr; }
-  .dl-pair .mass-steppers { grid-template-columns: 1fr 1fr; }
-  .dl-pair .mass-readout { flex-wrap: wrap; gap: 4px; }
-  .dl-pair .dl-change-row { grid-template-columns: 1fr; }
+
+  /* Body Mass gets breathing room: larger number + taller slider. */
+  .dl-mass { padding: 18px 16px; gap: 16px; }
+  .dl-mass .mass-number { font-size: 30px !important; }
+  .dl-mass .mass-slider { height: 30px; }
+  .dl-mass .dl-change-row { grid-template-columns: 1fr 1fr; }
 
   /* Charts never overflow the card */
   .charts { gap: 12px; }
