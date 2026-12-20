@@ -11,17 +11,17 @@ import {
   getNutritionForDay, nutritionKcalForDay,
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=58';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=58';
+} from './store.js?v=59';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=59';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=58';
+} from './charts.js?v=59';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=58';
+} from './psych.js?v=59';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -113,9 +113,6 @@ function render() {
       </nav>
       <div class="tz">🕒 SGT (UTC+8) · ${syncBadge()}</div>
       <div class="data-actions">
-        <button class="ghost" id="export-data" title="Download all data as a file">⬇ Export</button>
-        <button class="ghost" id="import-data" title="Load data from an exported file">⬆ Import</button>
-        <input type="file" accept="application/json,.json" id="import-file" hidden>
         <a class="ghost" href="index.html" title="Open the athlete Daily Log">✍️ Athlete Log →</a>
       </div>
     </header>
@@ -168,32 +165,6 @@ function bindShell() {
   root.querySelectorAll('[data-mlog]').forEach((r) =>
     r.addEventListener('click', () => { state.selectedMentalLog = r.dataset.mlog; render(); }));
 
-  const exportBtn = root.querySelector('#export-data');
-  if (exportBtn) exportBtn.addEventListener('click', () => {
-    const bundle = exportData();
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `eastside-fc-data-${bundle.exportedAt.slice(0, 10)}.json`; a.click();
-    URL.revokeObjectURL(url);
-  });
-  const importBtn = root.querySelector('#import-data');
-  const importFile = root.querySelector('#import-file');
-  if (importBtn && importFile) {
-    importBtn.addEventListener('click', () => importFile.click());
-    importFile.addEventListener('change', () => {
-      const file = importFile.files && importFile.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        let bundle; try { bundle = JSON.parse(reader.result); } catch { alert('That file could not be read as JSON.'); return; }
-        const merge = confirm('Import data.\n\nOK = MERGE\nCancel = REPLACE (overwrite all data on this device)');
-        try { const res = importData(bundle, merge ? 'merge' : 'replace'); state.selectedAthlete = null; alert(`Import complete (${res.mode}): ${res.athletes} athlete(s), ${res.checkins} check-in(s).`); render(); }
-        catch (e) { alert('Import failed: ' + e.message); } finally { importFile.value = ''; }
-      };
-      reader.readAsText(file);
-    });
-  }
 }
 
 /* -------------------------------- Roster -------------------------------- */
@@ -489,56 +460,18 @@ function dailyInsightBox(a, checkins) {
 
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
 
-  // Fluid-timing guideline, shown as a sub-block UNDER the Hydration row:
-  //   • Pre-exercise : 5–10 ml/kg in the 2–3 h before training.
-  //   • During       : 150–250 ml per 15–20 min while training.
-  // Only shown when a training session with a start/end clock exists.
-  const fluidSub = fluid ? `
-      <div class="fluid-sub">
-        <div class="fluid-sub-head">🥤 Fluid timing <span class="muted small">· ${esc(fluid.window)} session (${esc(fluid.dayLabel)})</span></div>
-        <div class="fluid-sub-item">
-          <span class="fluid-sub-k">Pre-exercise</span>
-          <span class="tier ${fluid.pre.cls}">${esc(fluid.pre.status)}</span>
-          <div class="muted small fluid-sub-detail">${esc(fluid.pre.detail)}</div>
-        </div>
-        <div class="fluid-sub-item">
-          <span class="fluid-sub-k">During exercise</span>
-          <span class="tier ${fluid.during.cls}">${esc(fluid.during.status)}</span>
-          <div class="muted small fluid-sub-detail">${esc(fluid.during.detail)}</div>
-        </div>
-      </div>`
-    : `<div class="fluid-sub"><div class="muted small">🥤 Fluid timing: log a training session with a start &amp; end time to evaluate pre- and during-exercise fluids.</div></div>`;
-
+  // Short, scannable insights — a status + the key number, nothing wordy.
   return `
   <section class="insight-box">
     <h2>🧠 Coach Insights <span class="muted small">· ${esc(a.name)}</span></h2>
-    ${row('💧 Hydration', `
-      <div><strong>${esc(hyd.dayLabel)}</strong> — <span class="tier ${hyd.cls}">${hyd.status}</span></div>
-      <div class="muted small">That day: ${esc(hyd.yesterdayDetail)}</div>
-      <div class="hydration-today-big">Today: ${esc(hyd.today)}</div>
-      ${fluidSub}`)}
+    ${row('💧 Hydration', `<span class="tier ${hyd.cls}">${hyd.status}</span> <span class="insight-num">${esc(hyd.today)}</span>`)}
     ${row('😴 Sleep', slp
-      ? `<span class="tier ${slp.cls}">${slp.label}</span> <span class="muted small">· ${slp.hours} h latest night</span>`
-      : '<span class="muted">No overnight sleep logged yet.</span>')}
+      ? `<span class="tier ${slp.cls}">${slp.label}</span> <span class="insight-num">${slp.hours} h</span>`
+      : '<span class="muted">No sleep logged.</span>')}
     ${row('⚖️ Body Mass', bm
-      ? `<strong>${bm.currentKg} kg</strong> <span class="muted small">(${esc(bm.currentDate)})</span>
-         ${bm.prevKg != null ? `<div class="muted small">Previous: ${bm.prevKg} kg (${esc(bm.prevDate)})</div>` : ''}
-         ${bm.delta != null ? `<div>Change vs previous: <strong class="${bm.delta > 0 ? 'cell-up' : bm.delta < 0 ? 'cell-down' : ''}">${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg${bm.diffPct != null ? ` (${bm.diffPct > 0 ? '+' : ''}${bm.diffPct.toFixed(1)}%)` : ''}</strong></div>` : ''}
-         <div class="insight-ai">💡 ${esc(bm.insight)}</div>`
-      : '<span class="muted">No body-mass recordings yet.</span>')}
-    ${row('🍽️ Nutrition', `
-      <div class="nutri-day">
-        <div class="nutri-day-head"><strong>Today</strong> <span class="tier ${nut.today.dayCls}">${esc(nut.today.dayLabel)}</span></div>
-        <div class="hydration-today-big">${kcal(nut.today.logged)} / ${kcal(nut.today.target)} kcal <span class="tier ${nut.today.balCls}">${esc(nut.today.balLabel)}</span></div>
-        <div class="muted small">Target ${kcal(nut.today.target)} kcal${nut.today.custom ? ' (athlete override)' : ' (training-load)'} · ${nut.today.items} item${nut.today.items === 1 ? '' : 's'} logged</div>
-      </div>
-      <div class="nutri-day nutri-day-prev">
-        <div class="nutri-day-head"><strong>Yesterday · ${esc(nut.yLabel)}</strong> <span class="tier ${nut.yesterday.dayCls}">${esc(nut.yesterday.dayLabel)}</span></div>
-        ${nut.yesterday.logged
-          ? `<div class="hydration-today-big">${kcal(nut.yesterday.logged)} / ${kcal(nut.yesterday.target)} kcal <span class="tier ${nut.yesterday.balCls}">${esc(nut.yesterday.balLabel)}</span></div>
-             <div class="muted small">Target ${kcal(nut.yesterday.target)} kcal · ${nut.yesterday.items} item${nut.yesterday.items === 1 ? '' : 's'} logged</div>`
-          : `<div class="muted">No food logged yesterday (target was ${kcal(nut.yesterday.target)} kcal).</div>`}
-      </div>`)}
+      ? `<span class="insight-num">${bm.currentKg} kg</span>${bm.delta != null ? ` <span class="tier ${bm.delta > 0 ? 'green' : bm.delta < 0 ? 'yellow' : ''}">${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg</span>` : ''}`
+      : '<span class="muted">No weight logged.</span>')}
+    ${row('🍽️ Nutrition', `<span class="insight-num">${kcal(nut.today.logged)} / ${kcal(nut.today.target)} kcal</span> <span class="tier ${nut.today.balCls}">${esc(nut.today.balLabel)}</span>`)}
   </section>`;
 }
 
@@ -870,20 +803,18 @@ function trainingInsight(checkins) {
   let vsAvg = '';
   if (load != null && avgLoad) {
     const ratio = load / avgLoad;
-    vsAvg = ratio >= 1.3 ? ' — a notably bigger load than their recent average'
-      : ratio <= 0.7 ? ' — a lighter load than their recent average'
-      : ' — in line with their recent average load';
+    vsAvg = ratio >= 1.3 ? 'Above usual load' : ratio <= 0.7 ? 'Below usual load' : 'Normal load';
   }
   const parts = [];
-  if (type) parts.push(`${type} session`);
+  if (type) parts.push(type);
   if (dur != null) parts.push(`${dur} min`);
-  if (srpe != null) parts.push(`RPE ${srpe}/10`);
-  if (load != null) parts.push(`workload ${load} (sRPE×min)`);
-  const describe = parts.length ? parts.join(' · ') : 'session logged';
+  if (srpe != null) parts.push(`RPE ${srpe}`);
+  const describe = parts.length ? parts.join(' · ') : 'Session logged';
 
+  // Short, punchy interpretation (a few words, not a paragraph).
   const narrative = srpe == null
-    ? `Logged a ${type || 'training'} session${dur != null ? ` of ${dur} min` : ''}, but no RPE was given, so perceived difficulty is unknown.`
-    : `This was a ${difficulty.toLowerCase()} session for the athlete (RPE ${srpe}/10)${dur != null ? ` lasting ${dur} min` : ''}${load != null ? `, giving a training load of ${load}${vsAvg}` : ''}.`;
+    ? 'No RPE — difficulty unknown.'
+    : `${difficulty}.${vsAvg ? ' ' + vsAvg + '.' : ''}`;
 
   return { difficulty, dCls, describe, narrative, at: formatSgt(c.timestampUtc) };
 }
@@ -913,28 +844,19 @@ function trainingPanel(a, checkins) {
         <td>${esc(formatSgt(c.timestampUtc))}</td>
         <td>${esc(c.intensity_level || '—')}</td>
         <td>${c.srpe ?? '—'}</td>
-        <td>${c.train_start && c.train_end ? esc(c.train_start + '–' + c.train_end) : '—'}</td>
         <td>${c.duration_mins ?? '—'}</td>
         <td>${c.workload ?? '—'}</td>
       </tr>`).join('');
 
-  const alerts = evaluateAthlete(a, checkins);
-  const alertList = alerts.length
-    ? alerts.map((al) => `<li class="alert ${al.severity}"><span>${al.icon}</span><div><strong>${esc(al.title)}</strong><br><span class="muted">${esc(al.detail)}</span></div></li>`).join('')
-    : '<li class="alert info"><span>🟢</span><div><strong>No active alerts</strong></div></li>';
-
   return `
     ${trainingInsightBox(checkins)}
-    <div class="detail-cols">
-      <div class="charts">
-        <div class="chart-card">${srpeChart(srpeSeries)}</div>
-      </div>
-      <aside class="alerts-pane"><h3>🔔 Notifications &amp; Alerts</h3><ul class="alert-list">${alertList}</ul></aside>
+    <div class="charts">
+      <div class="chart-card">${srpeChart(srpeSeries)}</div>
     </div>
-    <section class="panel"><h3>Training sessions — raw metrics</h3>
+    <section class="panel"><h3>Training sessions</h3>
       <div class="table-wrap"><table class="data-table"><thead><tr>
-        <th>SGT</th><th>Intensity</th><th>sRPE</th><th>Window</th><th>Dur</th><th>Workload</th>
-      </tr></thead><tbody>${rawRows || '<tr><td colspan="6" class="muted">No training data</td></tr>'}</tbody></table></div>
+        <th>SGT</th><th>Intensity</th><th>sRPE</th><th>Dur</th><th>Workload</th>
+      </tr></thead><tbody>${rawRows || '<tr><td colspan="5" class="muted">No training data</td></tr>'}</tbody></table></div>
     </section>`;
 }
 

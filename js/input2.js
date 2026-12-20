@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=58';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=58';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=58';
+} from './store.js?v=59';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=59';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=59';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -43,6 +43,91 @@ function syncBadge() {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* -------------------------------- Profile -------------------------------- */
+// Built-in avatars: a key stored on the athlete (a.avatar) → emoji + ring class.
+const AVATARS = [
+  { key: 'boxer', emoji: '🥊', cls: 'av-boxer' },
+  { key: 'muaythai', emoji: '🦵', cls: 'av-muaythai' },
+  { key: 'champ', emoji: '🏆', cls: 'av-champ' },
+  { key: 'fighterm', emoji: '🧑', cls: 'av-fighterm' },
+  { key: 'fighterf', emoji: '👩', cls: 'av-fighterf' },
+  { key: 'fire', emoji: '🔥', cls: 'av-fire' },
+  { key: 'flex', emoji: '💪', cls: 'av-flex' },
+  { key: 'tiger', emoji: '🐅', cls: 'av-tiger' },
+  { key: 'dragon', emoji: '🐉', cls: 'av-dragon' },
+  { key: 'medal', emoji: '🥇', cls: 'av-medal' },
+];
+function avatarFor(key) { return AVATARS.find((x) => x.key === key) || AVATARS[0]; }
+function avatarHtml(a, size = 'md') {
+  const av = avatarFor(a && a.avatar);
+  return `<span class="avatar avatar-${size} animated ${av.cls}"><span class="avatar-emoji">${av.emoji}</span></span>`;
+}
+
+// The profile chip in the header (tap to open the profile modal).
+function profileChip(a) {
+  if (!a) return '';
+  return `<button type="button" class="profile-chip" id="profile-chip" title="Open profile">
+    ${avatarHtml(a, 'sm')}<span class="profile-chip-name">${esc(a.name)}</span><span class="profile-chip-caret">▾</span>
+  </button>`;
+}
+
+// Profile modal: avatar picker + key stats + delete.
+function openProfile(a) {
+  if (!a) return;
+  const mass = lastBodyMass(a.id);
+  const stats = [
+    ['Combat', a.combatType || '—'],
+    ['Gender', a.gender || '—'],
+    ['Age', a.age != null ? a.age + ' yrs' : '—'],
+    ['Weight', mass != null ? mass + ' kg' : (a.currentWeight != null ? a.currentWeight + ' kg' : '—')],
+  ];
+  const choices = AVATARS.map((av) =>
+    `<button type="button" class="avatar-choice ${av.cls} ${a.avatar === av.key ? 'sel' : ''}" data-avatar="${av.key}">
+       <span class="avatar-emoji">${av.emoji}</span>
+     </button>`).join('');
+  const body = `
+    <div class="profile-top">
+      ${avatarHtml(a, 'lg')}
+      <div><div class="profile-name">${esc(a.name)}</div>
+        <div class="muted small">${esc([a.combatType, a.gender].filter(Boolean).join(' · ') || 'Athlete')}</div></div>
+    </div>
+    <div class="profile-stats">
+      ${stats.map(([k, v]) => `<div class="profile-stat"><span class="profile-stat-k">${esc(k)}</span><span class="profile-stat-v">${esc(v)}</span></div>`).join('')}
+    </div>
+    <div class="avatar-editor">
+      <div class="dl-field-label">Choose your avatar</div>
+      <div class="avatar-choices">${choices}</div>
+    </div>
+    <div class="profile-actions">
+      <button type="button" class="danger-btn" id="profile-delete">Delete athlete</button>
+    </div>`;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `<div class="modal profile-modal" role="dialog" aria-label="Profile">
+    <div class="modal-head"><h2>Profile</h2><button class="modal-close" aria-label="Close">✕</button></div>
+    ${body}
+  </div>`;
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('.modal-close').addEventListener('click', close);
+  overlay.querySelectorAll('[data-avatar]').forEach((btn) => btn.addEventListener('click', () => {
+    updateAthlete(a.id, { avatar: btn.dataset.avatar });
+    close(); render();
+  }));
+  const del = overlay.querySelector('#profile-delete');
+  if (del) del.addEventListener('click', () => {
+    if (!confirm(`Delete ${a.name}'s profile? This permanently removes all their data.`)) return;
+    deleteAthlete(a.id);
+    const remaining = getAthletes();
+    state.selectedAthlete = remaining.length ? remaining[0].id : null;
+    close(); render();
+  });
+  document.addEventListener('keydown', function onEsc(e) {
+    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onEsc); }
+  });
+  document.body.appendChild(overlay);
 }
 
 // Fast, visible tooltip for body-map regions: a single floating element that
@@ -87,13 +172,10 @@ function render() {
       <div class="athlete-picker-top">
         <select id="athlete-select" title="Select athlete">${opts || '<option>No athletes</option>'}</select>
         <button class="ghost" id="add-athlete" title="Add a new athlete">+ New</button>
-        ${a ? '<button class="danger" id="delete-athlete" title="Delete this athlete and all data">🗑</button>' : ''}
+        ${profileChip(a)}
       </div>
       <div class="tz">🕒 SGT (UTC+8) · ${syncBadge()}</div>
       <div class="data-actions">
-        <button class="ghost" id="export-data" title="Download all data as a file">⬇ Export</button>
-        <button class="ghost" id="import-data" title="Load data from an exported file">⬆ Import</button>
-        <input type="file" accept="application/json,.json" id="import-file" hidden>
         <a class="ghost" href="dashboard.html" title="Open the coach dashboard">📊 Dashboard →</a>
       </div>
     </header>
@@ -145,48 +227,9 @@ function bindShell() {
     render();
   });
 
-  const deleteBtn = root.querySelector('#delete-athlete');
-  if (deleteBtn) deleteBtn.addEventListener('click', () => {
-    const a = athleteById(state.selectedAthlete);
-    if (!a) return;
-    if (!confirm(`Delete ${a.name}'s profile? This permanently removes all their data.`)) return;
-    deleteAthlete(a.id);
-    const remaining = getAthletes();
-    state.selectedAthlete = remaining.length ? remaining[0].id : null;
-    render();
-  });
-
-  const exportBtn = root.querySelector('#export-data');
-  if (exportBtn) exportBtn.addEventListener('click', () => {
-    const bundle = exportData();
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url; link.download = `eastside-fc-data-${bundle.exportedAt.slice(0, 10)}.json`; link.click();
-    URL.revokeObjectURL(url);
-  });
-  const importBtn = root.querySelector('#import-data');
-  const importFile = root.querySelector('#import-file');
-  if (importBtn && importFile) {
-    importBtn.addEventListener('click', () => importFile.click());
-    importFile.addEventListener('change', () => {
-      const file = importFile.files && importFile.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        let bundle; try { bundle = JSON.parse(reader.result); } catch { alert('That file could not be read as JSON.'); return; }
-        const merge = confirm('Import data.\n\nOK = MERGE (keep current data, add new)\nCancel = REPLACE (overwrite all data on this device)');
-        try {
-          const res = importData(bundle, merge ? 'merge' : 'replace');
-          state.selectedAthlete = null;
-          alert(`Import complete (${res.mode}): ${res.athletes} athlete(s), ${res.checkins} check-in(s).`);
-          render();
-        } catch (e) { alert('Import failed: ' + e.message); }
-        finally { importFile.value = ''; }
-      };
-      reader.readAsText(file);
-    });
-  }
+  // Profile chip → open the profile modal (avatar picker + stats + delete).
+  const profileBtn = root.querySelector('#profile-chip');
+  if (profileBtn) profileBtn.addEventListener('click', () => openProfile(athleteById(state.selectedAthlete)));
 }
 
 /* ============================== DAILY LOG =============================== */
@@ -196,8 +239,10 @@ function dailyLog(a) {
   // from being twitchy over the full 30-150 range; step 0.1 so each slide
   // nudges by 0.1 kg. The +/- buttons and typing still work for any value.
   const massCenter = prevMass != null ? prevMass : 70;
-  const massSlideMin = Math.max(30, Math.round((massCenter - 8) * 2) / 2);
-  const massSlideMax = Math.min(150, Math.round((massCenter + 8) * 2) / 2);
+  // A tight ±5 kg window around the last weight = low slider sensitivity
+  // (each drag moves only a little); the +/- buttons give fine 0.1 control.
+  const massSlideMin = Math.max(30, Math.round((massCenter - 5) * 2) / 2);
+  const massSlideMax = Math.min(150, Math.round((massCenter + 5) * 2) / 2);
   return `
   <div class="daily-log">
     <div class="daily-log-head">
@@ -215,7 +260,7 @@ function dailyLog(a) {
       ${nutritionCard(a)}
 
       <!-- Body Mass -->
-      <section class="dl-card">
+      <section class="dl-card dl-pair">
         <div class="dl-card-head"><h3>Body Mass</h3><a href="#" class="hist-link" data-history="bodymass">History</a></div>
         <div class="dl-field mass-field">
           <span class="dl-field-label">Current Weight (kg)</span>
@@ -252,14 +297,11 @@ function dailyLog(a) {
           <label class="dl-field">Sleep Time<div class="time-row"><input type="time" name="sleep_start" id="sleep-start"><button type="button" class="ghost sleep-now" data-target="sleep-start">now</button></div></label>
           <label class="dl-field">Wake Up<div class="time-row"><input type="time" name="sleep_end" id="sleep-end"><button type="button" class="ghost sleep-now" data-target="sleep-end">now</button></div></label>
         </div>
-        <div class="sleep-or"><span class="muted small">— or enter the amount directly —</span></div>
-        <div class="dl-two">
-          <label class="dl-field">Hours<input type="number" min="0" max="24" step="1" id="sleep-amt-h" placeholder="e.g. 7"></label>
-          <label class="dl-field">Minutes<input type="number" min="0" max="59" step="1" id="sleep-amt-m" placeholder="e.g. 30"></label>
-        </div>
-        <div class="dl-total-row">
-          <span class="dl-field-label">Total Hours</span>
-          <span class="dl-total-value" id="sleep-hours-display">—</span>
+        <div class="sleep-or"><span class="muted small">— or slide the amount —</span></div>
+        <div class="slider-field">
+          <div class="slider-readout"><span class="dl-field-label">Total sleep</span><span class="dl-total-value" id="sleep-hours-display">—</span></div>
+          <input type="range" class="big-slider" id="sleep-amt-slider" min="0" max="14" step="0.25" value="0" aria-label="Hours of sleep">
+          <div class="slider-scale"><span>0h</span><span>7h</span><span>14h</span></div>
         </div>
         <input type="hidden" name="sleep_hours" id="sleep-hours">
         <input type="hidden" name="sleep_minutes" id="sleep-minutes">
@@ -302,8 +344,11 @@ function trainingLog(a) {
           </label>
         </div>
 
-        <div class="dl-row-fields">
-          <label class="dl-field">Duration (min)<input type="number" min="0" step="5" name="duration_mins" id="duration-mins" placeholder="e.g. 60"></label>
+        <div class="slider-field">
+          <div class="slider-readout"><span class="dl-field-label">Training time</span><span class="dl-total-value" id="duration-display">—</span></div>
+          <input type="range" class="big-slider" id="duration-slider" min="0" max="240" step="5" value="0" aria-label="Training time in minutes">
+          <div class="slider-scale"><span>0 min</span><span>2 h</span><span>4 h</span></div>
+          <input type="hidden" name="duration_mins" id="duration-mins" value="">
         </div>
 
         ${painInjurySection()}
@@ -536,8 +581,10 @@ function nutritionCard(a) {
   const pctOfGoal = target ? Math.round((consumed / target) * 100) : 0;
   // Proximity colour for the slider: amber far below → green near goal → red over.
   const calColor = calorieColor(consumed, target);
-  // Slider spans 0 → comfortably above the recommended range / what's consumed.
-  const SLIDER_MAX = Math.max(4500, Math.ceil((Math.max(info.rangeHi || 0, consumed) + 1000) / 500) * 500);
+  // Slider ceiling kept as LOW as sensible (just above the goal / what's
+  // consumed) so the track covers fewer kcal = lower slider sensitivity.
+  // Typing in the number box still allows any value beyond it.
+  const SLIDER_MAX = Math.ceil((Math.max(info.rangeHi || 0, target || 0, consumed) + 400) / 250) * 250;
 
   const { show, portion, selectedFood, search } = state.nutri;
 
@@ -688,7 +735,7 @@ function hydrationCard(a) {
   const barCls = pct >= 100 ? 'full' : pct >= 50 ? 'ok' : 'low';
   const litres = (n) => (n / 1000).toFixed(1) + ' L';
   return `
-  <section class="dl-card">
+  <section class="dl-card dl-pair">
     <div class="dl-card-head"><h3>Hydration</h3><a href="#" class="hist-link" data-history="hydration">History</a></div>
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
     <div class="hydration-summary"><span class="muted small">Consumed / Goal</span><strong>${litres(today.ml)} / ${litres(goal)}</strong></div>
@@ -1145,24 +1192,19 @@ function bindDaily(a) {
   bindNutrition(a);
 
   // Sleep tracker — two ways to enter: (a) Sleep Time + Wake Up, or
-  // (b) type the amount directly in the Hours/Minutes boxes.
+  // (b) slide the total amount. The slider takes priority when it's > 0.
   const sleepStart = root.querySelector('#sleep-start');
   const sleepEnd = root.querySelector('#sleep-end');
   const sleepHours = root.querySelector('#sleep-hours');
   const sleepMinutes = root.querySelector('#sleep-minutes');
-  const sleepAmtH = root.querySelector('#sleep-amt-h');
-  const sleepAmtM = root.querySelector('#sleep-amt-m');
+  const sleepSlider = root.querySelector('#sleep-amt-slider');
   const sleepDisp = root.querySelector('#sleep-hours-display');
 
-  // Total minutes from whichever input is used. The direct amount (if the
-  // athlete typed any hours/minutes) takes priority; otherwise start/end times.
+  // Total minutes from whichever input is used. A non-zero slider wins;
+  // otherwise fall back to the start/end times.
   function currentSleepMins() {
-    const h = sleepAmtH && sleepAmtH.value !== '' ? Number(sleepAmtH.value) : null;
-    const m = sleepAmtM && sleepAmtM.value !== '' ? Number(sleepAmtM.value) : null;
-    if (h != null || m != null) {
-      const total = (Number(h) || 0) * 60 + (Number(m) || 0);
-      return total > 0 ? total : null;
-    }
+    const sv = sleepSlider && sleepSlider.value !== '' ? Number(sleepSlider.value) : 0;
+    if (sv > 0) return Math.round(sv * 60);
     return sleepMinutesBetween(sleepStart && sleepStart.value, sleepEnd && sleepEnd.value);
   }
   function recalcSleep() {
@@ -1178,17 +1220,17 @@ function bindDaily(a) {
     const target = root.querySelector('#' + b.dataset.target);
     const now = new Date();
     target.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    // Switching to time-based entry clears any typed amount.
-    if (sleepAmtH) sleepAmtH.value = ''; if (sleepAmtM) sleepAmtM.value = '';
+    // Switching to time-based entry clears the slider amount.
+    if (sleepSlider) sleepSlider.value = 0;
     recalcSleep();
   }));
-  if (sleepStart) sleepStart.addEventListener('change', () => { if (sleepAmtH) sleepAmtH.value=''; if (sleepAmtM) sleepAmtM.value=''; recalcSleep(); });
-  if (sleepEnd) sleepEnd.addEventListener('change', () => { if (sleepAmtH) sleepAmtH.value=''; if (sleepAmtM) sleepAmtM.value=''; recalcSleep(); });
-  // Typing an amount clears the start/end times (the two methods are exclusive).
-  [sleepAmtH, sleepAmtM].forEach((el) => el && el.addEventListener('input', () => {
+  if (sleepStart) sleepStart.addEventListener('change', () => { if (sleepSlider) sleepSlider.value = 0; recalcSleep(); });
+  if (sleepEnd) sleepEnd.addEventListener('change', () => { if (sleepSlider) sleepSlider.value = 0; recalcSleep(); });
+  // Sliding the amount clears the start/end times (the two methods are exclusive).
+  if (sleepSlider) sleepSlider.addEventListener('input', () => {
     if (sleepStart) sleepStart.value = ''; if (sleepEnd) sleepEnd.value = '';
     recalcSleep();
-  }));
+  });
 
   // "Record sleep" button — log just the sleep (no need to fill the whole
   // daily form). Accepts either entry method.
@@ -1197,8 +1239,8 @@ function bindDaily(a) {
     recalcSleep();
     const sleepType = root.querySelector('[name="sleep_type"]');
     const mins = currentSleepMins();
-    if (mins == null) { alert('Enter an amount of sleep (Hours/Minutes), or a Sleep Time and Wake Up time.'); return; }
-    const amountOnly = (sleepAmtH && sleepAmtH.value !== '') || (sleepAmtM && sleepAmtM.value !== '');
+    if (mins == null) { alert('Slide the amount of sleep, or set a Sleep Time and Wake Up time.'); return; }
+    const amountOnly = sleepSlider && Number(sleepSlider.value) > 0;
     saveCheckin({
       athleteId: a.id,
       sleep_type: (sleepType && sleepType.value) || 'Overnight',
@@ -1290,6 +1332,20 @@ function bindDaily(a) {
 }
 
 function bindTraining(a) {
+  // Training-time slider → readout + hidden duration_mins field.
+  const durSlider = root.querySelector('#duration-slider');
+  const durHidden = root.querySelector('#duration-mins');
+  const durDisp = root.querySelector('#duration-display');
+  if (durSlider && durHidden && durDisp) {
+    const showDur = () => {
+      const m = Number(durSlider.value) || 0;
+      durHidden.value = m > 0 ? m : '';
+      durDisp.textContent = m > 0 ? formatHoursMinutes(m) : '—';
+    };
+    durSlider.addEventListener('input', showDur);
+    showDur();
+  }
+
   // Body-map view toggle (Front / Back).
   root.querySelectorAll('[data-bmview]').forEach((b) => b.addEventListener('click', () => {
     state.pain.view = b.dataset.bmview; render();
