@@ -721,7 +721,27 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   border: 1px solid var(--accent); border-radius: 14px;
   padding: 18px 22px; margin-bottom: 20px;
 }
-.insight-box h2 { margin: 0 0 14px; font-size: 24px; color: var(--accent); }
+.insight-box h2 { margin: 0; font-size: 24px; color: var(--accent); }
+/* Coach Insights heading row with the History link on the right. */
+.insight-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.insight-hist { font-size: 15px; font-weight: 800; }
+/* All insight text bold + white so it reads clearly on a phone. */
+.insight-box .insight-k,
+.insight-box .insight-v,
+.insight-box .insight-num,
+.insight-box .insight-sub,
+.insight-box .insight-sub2,
+.insight-box .insight-sub2 strong { color: #ffffff; font-weight: 800; }
+.insight-box .insight-sub { font-weight: 700; }
+/* Highlighted percentage pill. */
+.pct-highlight {
+  display: inline-block; font-size: 22px; font-weight: 800; color: #0e141b;
+  background: var(--blue); border-radius: 8px; padding: 2px 10px;
+}
+.pct-highlight.green { background: var(--green); }
+.pct-highlight.yellow { background: var(--yellow); }
+.pct-highlight.red { background: var(--red); color: #fff; }
+.detail-meta { font-size: 15px; font-weight: 700; color: var(--text); }
 .insight-row {
   display: grid; grid-template-columns: 160px 1fr; gap: 14px;
   padding: 14px 0; border-top: 1px solid var(--line); align-items: start;
