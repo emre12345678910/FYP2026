@@ -10,18 +10,19 @@ import {
   calorieTargetInfo, getNutritionToday, nutritionKcalToday, calorieWeekSeries,
   getNutritionForDay, nutritionKcalForDay,
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
+  massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=62';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=62';
+} from './store.js?v=63';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=63';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=62';
+} from './charts.js?v=63';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=62';
+} from './psych.js?v=63';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -111,16 +112,17 @@ function render() {
         <button class="tab ${state.tab === 'psych' ? 'active' : ''}" data-tab="psych">🧠 Psychological</button>
         <button class="tab ${state.tab === 'trends' ? 'active' : ''}" data-tab="trends">📈 Weekly Trends</button>
       </nav>
+      <div class="coach-pick">
+        <span class="coach-pick-label">Athlete</span>
+        <select id="coach-athlete-select" title="Choose an athlete">${rosterOptions(athletes)}</select>
+      </div>
       <div class="tz">${syncBadge()}</div>
       <div class="data-actions">
         <a class="ghost" href="index.html" title="Open the athlete Daily Log">✍️ Athlete Log →</a>
       </div>
     </header>
     <main>
-      <section class="coach-grid">
-        <aside class="roster">${roster(athletes)}</aside>
-        <div class="detail" id="coach-detail">${detail()}</div>
-      </section>
+      <div class="detail" id="coach-detail">${detail()}</div>
     </main>
   `;
 
@@ -131,11 +133,8 @@ function bindShell() {
   root.querySelectorAll('.tab').forEach((b) =>
     b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
 
-  root.querySelectorAll('[data-filter]').forEach((b) =>
-    b.addEventListener('click', () => { state.rosterFilter = b.dataset.filter; render(); }));
-
-  root.querySelectorAll('[data-ath]').forEach((b) =>
-    b.addEventListener('click', () => { state.selectedAthlete = b.dataset.ath; state.selectedMentalLog = null; render(); }));
+  const pick = root.querySelector('#coach-athlete-select');
+  if (pick) pick.addEventListener('change', () => { state.selectedAthlete = pick.value; state.selectedMentalLog = null; render(); });
 
   root.querySelectorAll('[data-sub]').forEach((b) =>
     b.addEventListener('click', () => { state.physioSub = b.dataset.sub; render(); }));
@@ -150,6 +149,8 @@ function bindShell() {
       el.addEventListener('click', () => openRegionDetail(a, checkins, el.dataset.painregion)));
     root.querySelectorAll('.bodymap [data-region]').forEach((el) =>
       el.addEventListener('click', () => openRegionDetail(a, checkins, el.dataset.region)));
+    root.querySelectorAll('[data-coachhist]').forEach((b) =>
+      b.addEventListener('click', () => openCoachHistory(b.dataset.coachhist, a)));
   }
   bindBodyMapTips(root); // fast hover labels on the coach body map
 
@@ -168,45 +169,16 @@ function bindShell() {
 }
 
 /* -------------------------------- Roster -------------------------------- */
-function roster(athletes) {
-  const filters = ['All', 'Cleared', 'Modified', 'Restricted'];
-  const enriched = athletes.map((a) => {
-    const checkins = checkinsForAthlete(a.id);
-    const alerts = evaluateAthlete(a, checkins);
-    const status = effectiveTier(a, checkins);
-    const latest = checkins[checkins.length - 1];
-    const latestTier = latest ? tierMeta(evaluateReadinessStatus(latest)) : null;
-    return { a, checkins, alerts, status, latest, latestTier };
-  });
-  const counts = { All: enriched.length, Cleared: 0, Modified: 0, Restricted: 0 };
-  enriched.forEach((e) => { counts[e.status.tier] = (counts[e.status.tier] || 0) + 1; });
-  const filterBar = filters.map((f) =>
-    `<button class="filter-btn ${state.rosterFilter === f ? 'active' : ''}" data-filter="${f}">${f} <span class="count">${counts[f] ?? 0}</span></button>`).join('');
-  const visible = enriched.filter((e) => state.rosterFilter === 'All' || e.status.tier === state.rosterFilter);
-  const cards = visible.map(({ a, checkins, alerts, status, latest, latestTier }) => {
-    const redN = alerts.filter((x) => x.severity === 'red').length;
-    const yellowN = alerts.filter((x) => x.severity === 'yellow').length;
-    const mentalN = mentalLogsForAthlete(a.id).length;
-    return `
-      <button class="athlete-card ${status.cls} ${a.id === state.selectedAthlete ? 'sel' : ''}" data-ath="${a.id}">
-        <div class="card-top">
-          <span class="name">${esc(a.name)}</span>
-          <span class="tier ${status.cls}">${status.icon} ${status.tier}${status.overridden ? ' ✎' : ''}</span>
-        </div>
-        <div class="card-meta">
-          <span>${checkins.length} logs</span>
-          ${mentalN ? `<span class="badge">🧠 ${mentalN}</span>` : ''}
-          ${latestTier ? `<span class="badge ${latestTier.cls}">latest ${latestTier.icon}</span>` : ''}
-          ${redN ? `<span class="badge red">🔴 ${redN}</span>` : ''}
-          ${yellowN ? `<span class="badge yellow">🟡 ${yellowN}</span>` : ''}
-        </div>
-        <div class="card-foot">${latest ? 'Last: ' + esc(formatSgt(latest.timestampUtc)) : 'No data'}</div>
-      </button>`;
+// The roster is now a dropdown beside the name in the header. Each option
+// shows the athlete + their current readiness tier.
+function rosterOptions(athletes) {
+  if (!athletes.length) return '<option>No athletes</option>';
+  if (!state.selectedAthlete) state.selectedAthlete = athletes[0].id;
+  return athletes.map((a) => {
+    const status = effectiveTier(a, checkinsForAthlete(a.id));
+    const sel = a.id === state.selectedAthlete ? 'selected' : '';
+    return `<option value="${a.id}" ${sel}>${esc(a.name)} · ${status.icon} ${status.tier}</option>`;
   }).join('');
-  return `
-    <h2>Roster</h2>
-    <div class="filter-bar">${filterBar}</div>
-    <div class="cards">${cards || '<p class="muted">No athletes match this filter.</p>'}</div>`;
 }
 
 /* -------------------------------- Detail -------------------------------- */
@@ -248,7 +220,7 @@ function physioPanel(a, checkins) {
 // the athlete-side History style (chart on top, log below).
 function aspectSection(title, chartHtml, tableHtml) {
   return `<section class="panel">
-    <h3>${title}</h3>
+    ${arguments[3] ? `<div class="panel-head2"><h3>${title}</h3><button type="button" class="hist-link" data-coachhist="${arguments[3]}">History</button></div>` : `<h3>${title}</h3>`}
     <div class="hist-chart">${chartHtml}</div>
     ${tableHtml}
   </section>`;
@@ -279,14 +251,19 @@ function hydrationInsight(a) {
   const tMl = hydrationMlForDay(a.id, todayKey);
   const yPct = goal > 0 ? Math.round((yMl / goal) * 100) : 0;
   const tPct = goal > 0 ? Math.round((tMl / goal) * 100) : 0;
-  const hydrated = yMl >= goal;
-  const dayLabel = yKey.slice(5).replace('-', '/'); // MM/DD -> M/D-ish
+  const met = yMl >= goal;                       // did they hit yesterday's goal?
+  const dayLabel = yKey.slice(5).replace('-', '/');
+  // Status describes YESTERDAY (a full day is only complete once it's over).
+  // Never use the word "Dehydrated" — use goal-met language.
+  const status = met ? 'Goal met' : (yPct >= 70 ? 'Near goal' : 'Below goal');
+  const cls = met ? 'green' : (yPct >= 70 ? 'yellow' : 'red');
   return {
-    status: hydrated ? 'Hydrated' : 'Dehydrated',
-    cls: hydrated ? 'green' : 'red',
-    dayLabel,                       // the date the status refers to
+    status, cls,
+    dayLabel,                                     // the date the status refers to
+    yPct, tPct,
     yesterdayDetail: `${yMl} / ${goal} ml (${yPct}%)`,
-    today: `${tMl} / ${goal} ml — ${tPct}% of goal today`,
+    yesterday: `${yMl} / ${goal} ml — ${yPct}% of goal`,
+    today: `${tMl} / ${goal} ml — ${tPct}% so far today`,
   };
 }
 
@@ -369,8 +346,8 @@ function sleepInsight(checkins) {
   return { label: 'Underslept', cls: 'red', hours: h };
 }
 
-// Body mass: current + previous (with dates) + an AI-style insight.
-function bodyMassInsight(checkins) {
+// Body mass: current + previous (with dates) + change + on-track-to-goal.
+function bodyMassInsight(checkins, athlete) {
   const list = checkins.filter((c) => c.body_mass_kg != null);
   if (!list.length) return null;
   const latest = list[list.length - 1];
@@ -394,10 +371,18 @@ function bodyMassInsight(checkins) {
     insight = "Athlete's body mass is drifting slightly compared to previous weeks.";
   }
   const diffPct = (prev && prev.body_mass_kg) ? (delta / prev.body_mass_kg) * 100 : null;
+  // On-track-to-goal using the athlete's own body-mass goal (gain/lose/maintain).
+  const goalKey = athlete ? getMassGoal(athlete) : 'maintain';
+  const goalLabel = (MASS_GOALS[goalKey] && MASS_GOALS[goalKey].label) || goalKey;
+  const gs = athlete ? massGoalStatus(athlete) : null; // { onTrack, label, detail, cls }
   return {
     currentKg: latest.body_mass_kg, currentDate: formatSgt(latest.timestampUtc),
     prevKg: prev ? prev.body_mass_kg : null, prevDate: prev ? formatSgt(prev.timestampUtc) : null,
     delta, diffPct, insight,
+    goalLabel,
+    goalOnTrack: gs ? gs.onTrack : null,
+    goalStatus: gs ? gs.label : null,
+    goalCls: gs ? gs.cls : 'muted',
   };
 }
 
@@ -452,26 +437,42 @@ function nutritionInsight(a) {
 // The big combined interpretation box for the Daily sub-tab.
 function dailyInsightBox(a, checkins) {
   const hyd = hydrationInsight(a);
-  const fluid = fluidGuidelineInsight(a, checkins);
   const slp = sleepInsight(checkins);
-  const bm = bodyMassInsight(checkins);
+  const bm = bodyMassInsight(checkins, a);
   const nut = nutritionInsight(a);
   const kcal = (n) => Math.round(n).toLocaleString('en-US');
 
   const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
 
-  // Short, scannable insights — a status + the key number, nothing wordy.
+  // Hydration status describes YESTERDAY (today is still in progress).
+  const hydRow = `<span class="tier ${hyd.cls}">${hyd.status}</span>
+    <span class="insight-num">${hyd.yPct}%</span>
+    <div class="insight-sub">Yesterday ${esc(hyd.dayLabel)}: ${esc(hyd.yesterday)}</div>
+    <div class="insight-sub">Today so far: ${esc(hyd.today)}</div>`;
+
+  // Body mass: the change in weight + on-track-to-goal.
+  const bmRow = bm
+    ? `<span class="insight-num">${bm.currentKg} kg</span>
+       ${bm.delta != null ? `<span class="tier ${bm.delta > 0 ? 'green' : bm.delta < 0 ? 'yellow' : ''}">${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg</span>` : ''}
+       ${bm.goalStatus ? `<div class="insight-sub">Goal: ${esc(bm.goalLabel)} — <strong class="${bm.goalCls === 'green' ? 'cell-up' : bm.goalCls === 'red' ? 'cell-down' : ''}">${esc(bm.goalStatus)}</strong></div>` : ''}`
+    : '<span class="muted">No weight logged.</span>';
+
+  // Nutrition: today + yesterday.
+  const nutRow = `
+    <div class="insight-sub2"><strong>Today</strong> <span class="insight-num">${kcal(nut.today.logged)} / ${kcal(nut.today.target)} kcal</span> <span class="tier ${nut.today.balCls}">${esc(nut.today.balLabel)}</span></div>
+    <div class="insight-sub2"><strong>Yesterday ${esc(nut.yLabel)}</strong> ${nut.yesterday.logged
+      ? `<span class="insight-num">${kcal(nut.yesterday.logged)} / ${kcal(nut.yesterday.target)} kcal</span> <span class="tier ${nut.yesterday.balCls}">${esc(nut.yesterday.balLabel)}</span>`
+      : `<span class="muted">nothing logged (target ${kcal(nut.yesterday.target)} kcal)</span>`}</div>`;
+
   return `
   <section class="insight-box">
     <h2>🧠 Coach Insights <span class="muted small">· ${esc(a.name)}</span></h2>
-    ${row('💧 Hydration', `<span class="tier ${hyd.cls}">${hyd.status}</span> <span class="insight-num">${esc(hyd.today)}</span>`)}
+    ${row('💧 Hydration', hydRow)}
     ${row('😴 Sleep', slp
       ? `<span class="tier ${slp.cls}">${slp.label}</span> <span class="insight-num">${slp.hours} h</span>`
       : '<span class="muted">No sleep logged.</span>')}
-    ${row('⚖️ Body Mass', bm
-      ? `<span class="insight-num">${bm.currentKg} kg</span>${bm.delta != null ? ` <span class="tier ${bm.delta > 0 ? 'green' : bm.delta < 0 ? 'yellow' : ''}">${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg</span>` : ''}`
-      : '<span class="muted">No weight logged.</span>')}
-    ${row('🍽️ Nutrition', `<span class="insight-num">${kcal(nut.today.logged)} / ${kcal(nut.today.target)} kcal</span> <span class="tier ${nut.today.balCls}">${esc(nut.today.balLabel)}</span>`)}
+    ${row('⚖️ Body Mass', bmRow)}
+    ${row('🍽️ Nutrition', nutRow)}
   </section>`;
 }
 
@@ -491,10 +492,10 @@ function dailyPanel(a, checkins) {
 
   return `
     ${dailyInsightBox(a, checkins)}
-    ${aspectSection('💧 Hydration', hydrationWeekChart(last7, goalMl), hydrationLogTable(a))}
-    ${aspectSection('🍽️ Nutrition', calorieWeekChart(calSeries), calorieLogTable(calSeries))}
-    ${aspectSection('⚖️ Body Mass', bodyMassWeekChart(bmSeries), bodyMassLogTable(checkins))}
-    ${aspectSection('😴 Sleep', sleepChart(sleepSeries), sleepLogTable(checkins))}`;
+    ${aspectSection('💧 Hydration', hydrationWeekChart(last7, goalMl), hydrationLogTable(a), 'hydration')}
+    ${aspectSection('🍽️ Nutrition', calorieWeekChart(calSeries), calorieLogTable(calSeries), 'nutrition')}
+    ${aspectSection('⚖️ Body Mass', bodyMassWeekChart(bmSeries), bodyMassLogTable(checkins), 'bodymass')}
+    ${aspectSection('😴 Sleep', sleepChart(sleepSeries), sleepLogTable(checkins), 'sleep')}`;
 }
 
 // Weekly calorie log table (logged vs target vs balance) for the coach.
@@ -524,14 +525,43 @@ function last7Days() {
   return out;
 }
 
+// Coach "History" modal — opens the full weekly chart + log table for one
+// aspect (mirrors the athlete app's History links).
+function openCoachHistory(kind, a) {
+  const checkins = checkinsForAthlete(a.id);
+  const days = groupByDay(checkins);
+  let title = '', body = '';
+  if (kind === 'hydration') {
+    const goalMl = hydrationGoalMl(a, 0).total;
+    const last7 = last7Days().map((d) => ({ label: d.label, ml: hydrationMlForDay(a.id, d.key) }));
+    title = '💧 Hydration history';
+    body = `<div class="hist-chart">${hydrationWeekChart(last7, goalMl)}</div>${hydrationLogTable(a)}`;
+  } else if (kind === 'nutrition') {
+    const calSeries = calorieWeekSeries(a);
+    title = '🍽️ Nutrition history';
+    body = `<div class="hist-chart">${calorieWeekChart(calSeries)}</div>${calorieLogTable(calSeries)}`;
+  } else if (kind === 'bodymass') {
+    const bmSeries = days.map((d) => ({ label: d.label, kg: avg(d.items, (c) => c.body_mass_kg) })).filter((d) => d.kg != null);
+    title = '⚖️ Body Mass history';
+    body = `<div class="hist-chart">${bodyMassWeekChart(bmSeries)}</div>${bodyMassLogTable(checkins)}`;
+  } else if (kind === 'sleep') {
+    const sleepSeries = days.map((d) => ({ label: d.label, hours: avg(d.items.filter((c) => c.sleep_type !== 'Nap'), (c) => c.sleep_hours) })).filter((d) => d.hours != null);
+    title = '😴 Sleep history';
+    body = `<div class="hist-chart">${sleepChart(sleepSeries)}</div>${sleepLogTable(checkins)}`;
+  } else { return; }
+  modal(`${title} <span class="muted small">· ${esc(a.name)}</span>`, body);
+}
+
 function hydrationLogTable(a) {
   const goalMl = hydrationGoalMl(a, 0).total;
   const rows = last7Days().slice().reverse().map((d) => {
     const ml = hydrationMlForDay(a.id, d.key);
     const pct = goalMl > 0 ? Math.round((ml / goalMl) * 100) : 0;
     const ok = ml >= goalMl;
+    const label = ok ? 'Goal met' : (pct >= 70 ? 'Near goal' : 'Below goal');
+    const cls = ok ? 'green' : (pct >= 70 ? 'yellow' : 'red');
     return `<tr><td>${esc(d.label)}</td><td>${(ml / 1000).toFixed(1)} L</td><td>${pct}%</td>
-      <td><span class="tier ${ok ? 'green' : 'red'}">${ok ? 'Hydrated' : 'Dehydrated'}</span></td></tr>`;
+      <td><span class="tier ${cls}">${label}</span></td></tr>`;
   }).join('');
   return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Day</th><th>Intake</th><th>% of goal</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
