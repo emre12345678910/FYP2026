@@ -666,8 +666,49 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 /* Generic slider field (sleep amount, training time) — big readout + track */
 .slider-field { display: flex; flex-direction: column; gap: 6px; }
 .slider-readout { display: flex; justify-content: space-between; align-items: baseline; }
-.big-slider { width: 100%; height: 26px; accent-color: var(--accent); cursor: pointer; }
+.big-slider { width: 100%; height: 34px; accent-color: var(--accent); cursor: pointer; }
 .slider-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+/* ============================ Fat sliders ============================= */
+/* Make every range slider thick + easy to grab. We reset the native look and
+   draw a chunky track + big thumb (WebKit + Firefox). Applies to the body-mass,
+   sleep, training-time and calorie sliders. */
+.mass-slider, .big-slider, .cal-slider {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 34px; background: transparent; cursor: pointer;
+}
+/* Track — WebKit */
+.mass-slider::-webkit-slider-runnable-track,
+.big-slider::-webkit-slider-runnable-track,
+.cal-slider::-webkit-slider-runnable-track {
+  height: 16px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+/* Track — Firefox */
+.mass-slider::-moz-range-track,
+.big-slider::-moz-range-track,
+.cal-slider::-moz-range-track {
+  height: 16px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+/* Thumb — WebKit (centre the 30px thumb on the 16px track) */
+.mass-slider::-webkit-slider-thumb,
+.big-slider::-webkit-slider-thumb,
+.cal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent); border: 3px solid #fff; margin-top: -8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.4);
+}
+/* Thumb — Firefox */
+.mass-slider::-moz-range-thumb,
+.big-slider::-moz-range-thumb,
+.cal-slider::-moz-range-thumb {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent); border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.4);
+}
+
 
 /* Profile modal stats + delete */
 .profile-chip-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1157,7 +1198,7 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   /* Body Mass gets breathing room: larger number + taller slider. */
   .dl-mass { padding: 18px 16px; gap: 16px; }
   .dl-mass .mass-number { font-size: 30px !important; }
-  .dl-mass .mass-slider { height: 30px; }
+  .dl-mass .mass-slider { height: 38px; }
   .dl-mass .dl-change-row { grid-template-columns: 1fr 1fr; }
 
   /* Charts never overflow the card */
