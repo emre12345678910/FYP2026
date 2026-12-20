@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=66';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=66';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=66';
+} from './store.js?v=67';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=67';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=67';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -286,7 +286,7 @@ function dailyLog(a) {
       </section>
 
       <!-- Sleep -->
-      <section class="dl-card dl-pair">
+      <section class="dl-card dl-sleep">
         <div class="dl-card-head"><h3>Sleep</h3><a href="#" class="hist-link" data-history="sleep">History</a></div>
         <label class="dl-field">Type of sleep
           <select name="sleep_type"><option value="Overnight">Overnight sleep</option><option value="Nap">Nap</option></select>
@@ -748,7 +748,7 @@ function hydrationCard(a) {
   const barCls = pct >= 100 ? 'full' : pct >= 50 ? 'ok' : 'low';
   const litres = (n) => (n / 1000).toFixed(1) + ' L';
   return `
-  <section class="dl-card dl-pair">
+  <section class="dl-card">
     <div class="dl-card-head"><h3>Hydration</h3><a href="#" class="hist-link" data-history="hydration">History</a></div>
     <div class="hydration-stats">
       <div class="hydration-stat"><span class="hydration-stat-k">Consumed</span><span class="hydration-stat-v">${litres(today.ml)}</span></div>
