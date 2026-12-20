@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=69';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=69';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=69';
+} from './store.js?v=70';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=70';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=70';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -264,7 +264,7 @@ function dailyLog(a) {
       ${nutritionCard(a)}
 
       <!-- Body Mass -->
-      <section class="dl-card dl-pair dl-mass">
+      <section class="dl-card dl-mass">
         <div class="dl-card-head"><h3>Body Mass</h3><a href="#" class="hist-link" data-history="bodymass">History</a></div>
         <div class="dl-field mass-field">
           <span class="dl-field-label">Current Weight (kg)</span>
@@ -286,7 +286,7 @@ function dailyLog(a) {
       </section>
 
       <!-- Sleep -->
-      <section class="dl-card dl-sleep">
+      <section class="dl-card dl-pair dl-sleep">
         <div class="dl-card-head"><h3>Sleep</h3><a href="#" class="hist-link" data-history="sleep">History</a></div>
         <label class="dl-field">Type of sleep
           <select name="sleep_type"><option value="Overnight">Overnight sleep</option><option value="Nap">Nap</option></select>
