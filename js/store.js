@@ -1,7 +1,7 @@
 // store.js — persistence + Singapore Time + core domain logic
 // Zero dependencies. Data persists in localStorage.
 
-import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=72';
+import { CONFIG, pushKey, pushAll, pullState, startSync, isShared, resolveBackend, activeBackend, KEYS } from './api.js?v=73';
 
 export const SGT = 'Asia/Singapore';
 const STORAGE_KEY = 'eastside_fc_checkins_v1';
@@ -462,7 +462,11 @@ export function removeBottle(athleteId) {
 export function hydrationGoalMl(athlete, exerciseMinutes = 0) {
   const ML_PER_KG = 35;        // midpoint of 30–40
   const ML_PER_EX_HOUR = 750;  // midpoint of 500–1000
-  const weight = athlete && athlete.currentWeight ? Number(athlete.currentWeight) : null;
+  // Prefer the athlete's latest LOGGED body mass so the goal reflects their
+  // current weight; fall back to the signup weight, then the default.
+  const logged = athlete ? lastBodyMass(athlete.id) : null;
+  const weight = logged != null ? Number(logged)
+    : (athlete && athlete.currentWeight ? Number(athlete.currentWeight) : null);
   const baseline = weight ? Math.round(weight * ML_PER_KG) : (athlete && athlete.hydrationGoalMl) || DEFAULT_HYDRATION_GOAL_ML;
   const exerciseHours = (Number(exerciseMinutes) || 0) / 60;
   const exercise = Math.round(exerciseHours * ML_PER_EX_HOUR);
