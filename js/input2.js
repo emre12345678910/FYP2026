@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=74';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=74';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=74';
+} from './store.js?v=75';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=75';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=75';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -760,6 +760,10 @@ function hydrationCard(a) {
       <div class="hydration-stat"><span class="hydration-stat-k">Progress</span><span class="hydration-stat-v ${barCls === 'full' ? 'green' : ''}">${pct}%</span></div>
     </div>
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
+    <div class="hydration-controls">
+      <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
+      <button class="bottle-btn primary" id="bottle-add" type="button" title="Tap each time you finish a bottle (+${bottleMl} ml)">🍶 +1 bottle</button>
+    </div>
     <div class="fluid-ticks">
       <label class="fluid-tick">
         <input type="checkbox" id="fluid-pre" ${today.fluidPre ? 'checked' : ''}>
@@ -769,10 +773,6 @@ function hydrationCard(a) {
         <input type="checkbox" id="fluid-during" ${today.fluidDuring ? 'checked' : ''}>
         <span class="fluid-tick-txt">During training <span class="fluid-amt">150–250 ml</span></span>
       </label>
-    </div>
-    <div class="hydration-controls">
-      <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
-      <button class="bottle-btn primary" id="bottle-add" type="button" title="Tap each time you finish a bottle (+${bottleMl} ml)">🍶 +1 bottle</button>
     </div>
     <div class="hydration-meta">
       <span>${today.taps} bottle${today.taps === 1 ? '' : 's'} today</span>
