@@ -801,6 +801,65 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   display: inline-block; font-weight: 800; color: #0e141b; background: var(--blue);
   border-radius: 8px; padding: 2px 10px; font-size: 15px;
 }
+
+/* ===================== Coach Insights (card layout) ===================== */
+.ci-box { margin-bottom: 22px; }
+.ci-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.ci-head h2 { margin: 0; font-size: 30px; font-weight: 800; color: var(--accent); }
+.ci-head-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ci-athlete { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ci-hist { font-size: 15px; font-weight: 800; }
+
+/* Review-flag banner */
+.ci-banner {
+  background: linear-gradient(180deg, rgba(61,220,132,.08), rgba(255,204,77,.06));
+  border: 1px solid #3a4a32; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+}
+.ci-banner-head { font-size: 16px; font-weight: 800; color: var(--green); margin-bottom: 10px; }
+.ci-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ci-chip {
+  font-size: 13px; font-weight: 700; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px;
+}
+.ci-chip.warn { border-color: var(--yellow); color: var(--yellow); }
+
+/* Each metric card */
+.ci-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
+.ci-card-head { font-size: 19px; font-weight: 800; color: var(--text); padding: 14px 18px 0; }
+.ci-card-body { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 10px 18px 18px; align-items: start; }
+
+.ci-left { display: flex; flex-direction: column; gap: 10px; }
+.ci-big { font-size: 34px; font-weight: 800; color: var(--text); line-height: 1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ci-big.blue { color: var(--blue); }
+.ci-big.green { color: var(--green); }
+.ci-big.yellow { color: var(--yellow); }
+.ci-unit { font-size: 16px; font-weight: 700; color: var(--muted); }
+.ci-pill { font-size: 13px; font-weight: 800; color: #0e141b; background: var(--blue); border-radius: 999px; padding: 3px 12px; }
+
+.ci-bar { height: 10px; border-radius: 999px; background: #0e141b; border: 1px solid var(--line); overflow: hidden; }
+.ci-bar-fill { height: 100%; border-radius: 999px; }
+.ci-bar-fill.blue { background: var(--blue); }
+.ci-bar-fill.green { background: var(--green); }
+.ci-bar-fill.yellow { background: var(--yellow); }
+
+.ci-sub { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ci-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.ci-tag { font-size: 13px; font-weight: 700; color: var(--green); background: rgba(61,220,132,.1); border: 1px solid #2f6b46; border-radius: 999px; padding: 4px 12px; }
+
+.ci-right { display: flex; flex-direction: column; gap: 8px; }
+.ci-status { font-size: 20px; font-weight: 800; }
+.ci-status.ok { color: var(--green); }
+.ci-status.watch { color: var(--yellow); }
+.ci-status.bad { color: var(--red); }
+.ci-text { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.5; }
+.ci-text strong { color: #fff; }
+
+@media (max-width: 640px) {
+  .ci-head h2 { font-size: 26px; }
+  .ci-card-body { grid-template-columns: 1fr; gap: 14px; }
+  .ci-big { font-size: 30px; }
+  .ci-status { font-size: 19px; }
+}
 .fluid-tick strong { color: var(--blue); }
 /* Coach read-out ticks. */
 .fluid-yes { color: var(--green); font-weight: 800; }

@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=75';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=75';
+} from './store.js?v=76';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=76';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=75';
+} from './charts.js?v=76';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=75';
+} from './psych.js?v=76';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -334,9 +334,13 @@ function sleepInsight(checkins) {
   const nights = checkins.filter((c) => c.sleep_type !== 'Nap' && c.sleep_hours != null);
   if (!nights.length) return null;
   const h = nights[nights.length - 1].sleep_hours;
-  if (h >= 9) return { label: 'Excellent sleep', cls: 'green-dark', hours: h };
-  if (h >= 7) return { label: 'Sufficient sleep', cls: 'green', hours: h };
-  return { label: 'Underslept', cls: 'red', hours: h };
+  const prev = nights.length > 1 ? nights[nights.length - 2].sleep_hours : null;
+  let out;
+  if (h >= 9) out = { label: 'Excellent sleep', cls: 'green-dark', hours: h };
+  else if (h >= 7) out = { label: 'Sufficient sleep', cls: 'green', hours: h };
+  else out = { label: 'Underslept', cls: 'red', hours: h };
+  out.prev = prev;
+  return out;
 }
 
 // Body mass: current + previous (with dates) + change + on-track-to-goal.
@@ -413,6 +417,7 @@ function nutritionForDay(a, dayKey) {
     dayType: info.dayType, dayLabel: info.label, dayCls,
     recommended: info.recommended, target, custom, logged, rangeTxt,
     balLabel: band.label, balCls: band.cls, items: rec.foods.length,
+    mealNames: rec.foods.map((f) => f.note).filter(Boolean),
   };
 }
 
@@ -435,43 +440,159 @@ function dailyInsightBox(a, checkins) {
   const nut = nutritionInsight(a);
   const kcal = (n) => Math.round(n).toLocaleString('en-US');
 
-  const row = (title, inner) => `<div class="insight-row"><div class="insight-k">${title}</div><div class="insight-v">${inner}</div></div>`;
+  const todayKey = sgtNow().date;
+  const goalMl = hydrationGoalMl(a, 0).total;
+  const todayMl = hydrationMlForDay(a.id, todayKey);
+  const hydRec = getHydrationForDay(a.id, todayKey);
 
-  // Hydration status describes YESTERDAY (today is still in progress).
-  // Main hydration figure = TODAY; the % is a highlighted red pill.
-  const tick = (ok) => ok ? '<span class="fluid-yes">✓</span>' : '<span class="fluid-no">✗</span>';
-  const hydRow = `<span class="tier ${hyd.cls}">${hyd.status}</span>
-    <span class="pct-highlight red">${hyd.tPct}%</span>
-    <div class="insight-sub">Today: ${esc(hyd.today)}</div>
-    <div class="insight-sub">Yesterday ${esc(hyd.yLabel)}: ${esc(hyd.yesterday)}</div>
-    <div class="insight-sub">Fluid before training ${tick(hyd.fluidPre)} · during training ${tick(hyd.fluidDuring)}</div>`;
+  // ---- a status "chip" helper for the right column of each card ----
+  // st: 'ok' (green ✅) | 'watch' (amber ⚠️) | 'bad' (red)
+  const statusBlock = (st, title, text) => {
+    const icon = st === 'ok' ? '✅' : st === 'watch' ? '⚠️' : '🔴';
+    return `<div class="ci-right">
+      <div class="ci-status ${st}">${icon} ${title}</div>
+      <p class="ci-text">${text}</p>
+    </div>`;
+  };
+  const bar = (pct, cls) => `<div class="ci-bar"><div class="ci-bar-fill ${cls}" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
 
-  // Body mass: the change in weight + on-track-to-goal.
-  const bmRow = bm
-    ? `<span class="insight-num">${bm.currentKg} kg</span>
-       ${bm.delta != null ? `<span class="tier ${bm.delta > 0 ? 'green' : bm.delta < 0 ? 'yellow' : ''}">${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg</span>` : ''}
-       ${bm.goalStatus ? `<div class="insight-sub">Goal: ${esc(bm.goalLabel)} — <strong class="${bm.goalCls === 'green' ? 'cell-up' : bm.goalCls === 'red' ? 'cell-down' : ''}">${esc(bm.goalStatus)}</strong></div>` : ''}`
-    : '<span class="muted">No weight logged.</span>';
+  /* ---------------- Review-flag banner ---------------- */
+  const chips = [];
+  let flags = 0;
+  // Sleep chip
+  if (slp) {
+    const sOk = slp.hours >= 7;
+    if (!sOk) flags++;
+    chips.push(`<span class="ci-chip ${sOk ? '' : 'warn'}">Sleep: ${slp.hours} h (${sOk ? 'Optimal' : 'Low'})</span>`);
+  }
+  // Hydration chip
+  const hMet = todayMl >= goalMl;
+  if (!hMet) flags++;
+  chips.push(`<span class="ci-chip ${hMet ? '' : 'warn'}">Hydration ${hMet ? 'Met' : 'Below'} (${todayMl.toLocaleString('en-US')} ml)</span>`);
+  // Nutrition chip
+  const nOnGoal = nut.today.balCls === 'green';
+  if (nut.today.logged && !nOnGoal) flags++;
+  chips.push(`<span class="ci-chip ${nut.today.logged ? (nOnGoal ? '' : 'warn') : 'warn'}">Nutrition: ${kcal(nut.today.logged)} kcal (${nut.today.logged ? (nOnGoal ? 'Target met' : 'Off target') : 'None'})</span>`);
+  // Body-mass chip
+  if (bm) {
+    const bmWatch = bm.delta != null && Math.abs(bm.delta) >= 1.0;
+    if (bmWatch) flags++;
+    chips.push(`<span class="ci-chip ${bmWatch ? 'warn' : ''}">${bmWatch ? '⚠️ ' : ''}Body Mass: ${bm.delta != null ? (bm.delta > 0 ? '+' : '') + bm.delta.toFixed(1) + ' kg' : bm.currentKg + ' kg'}${bmWatch ? ' (Monitor)' : ''}</span>`);
+  }
+  const banner = `<div class="ci-banner">
+    <div class="ci-banner-head">✅ ALL METRICS LOGGED: ${flags} review flag${flags === 1 ? '' : 's'}</div>
+    <div class="ci-chips">${chips.join('')}</div>
+  </div>`;
 
-  // Nutrition: today + yesterday.
-  const nutRow = `
-    <div class="insight-sub2"><strong>Today</strong> <span class="insight-num">${kcal(nut.today.logged)} / ${kcal(nut.today.target)} kcal</span> <span class="tier ${nut.today.balCls}">${esc(nut.today.balLabel)}</span></div>
-    <div class="insight-sub2"><strong>Yesterday ${esc(nut.yLabel)}</strong> ${nut.yesterday.logged
-      ? `<span class="insight-num">${kcal(nut.yesterday.logged)} / ${kcal(nut.yesterday.target)} kcal</span> <span class="tier ${nut.yesterday.balCls}">${esc(nut.yesterday.balLabel)}</span>`
-      : `<span class="muted">nothing logged (target ${kcal(nut.yesterday.target)} kcal)</span>`}</div>`;
+  /* ---------------- Hydration card ---------------- */
+  const hPct = goalMl > 0 ? Math.round((todayMl / goalMl) * 100) : 0;
+  const hSt = hMet ? 'ok' : (hPct >= 70 ? 'watch' : 'bad');
+  const wkg = lastBodyMass(a.id) ?? (a.currentWeight != null ? Number(a.currentWeight) : null);
+  const preTarget = wkg ? `~${Math.round(wkg * 5)}–${Math.round(wkg * 10)} ml` : '~5–10 ml/kg';
+  const hText = hMet
+    ? `<strong>FULLY HYDRATED.</strong> Pre- and during-training fluids ${hydRec.fluidPre && hydRec.fluidDuring ? 'both logged' : 'partly logged'}; daily goal reached.`
+    : `<strong>UNDER TARGET.</strong> ${hPct}% of the daily goal so far — encourage topping up fluids.`;
+  const hydCard = `
+    <section class="ci-card">
+      <div class="ci-card-head">💧 Hydration</div>
+      <div class="ci-card-body">
+        <div class="ci-left">
+          <div class="ci-big blue">${todayMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} <span class="ci-unit">ml</span> <span class="ci-pill">${hPct}% of goal</span></div>
+          ${bar(hPct, hMet ? 'green' : 'blue')}
+          <div class="ci-sub">Today: ${hydRec.taps} bottle${hydRec.taps === 1 ? '' : 's'} logged · ${hMet ? 'Goal reached' : 'Below goal'}</div>
+          <div class="ci-tags">
+            <span class="ci-tag">Pre-session: ${hydRec.fluidPre ? '✓ ' + preTarget : '✗'}</span>
+            <span class="ci-tag">During-session: ${hydRec.fluidDuring ? '✓ 150–250 ml' : '✗'}</span>
+          </div>
+        </div>
+        ${statusBlock(hSt, `TARGET ${hMet ? 'MET' : 'MISSED'} (${hPct}%)`, hText)}
+      </div>
+    </section>`;
+
+  /* ---------------- Sleep card ---------------- */
+  const sleepCard = slp ? (() => {
+    const sOk = slp.hours >= 7;
+    const st = slp.hours >= 9 ? 'ok' : sOk ? 'ok' : 'watch';
+    const pct = Math.round((slp.hours / 10) * 100);
+    const text = sOk
+      ? `<strong>ADEQUATE RECOVERY.</strong> Baseline recovery met — ready for standard training load.`
+      : `<strong>SHORT SLEEP.</strong> Below the 7 h floor — monitor fatigue and consider easing load.`;
+    return `
+    <section class="ci-card">
+      <div class="ci-card-head">😴 Sleep</div>
+      <div class="ci-card-body">
+        <div class="ci-left">
+          <div class="ci-big green">${slp.hours} <span class="ci-unit">h</span></div>
+          ${bar(pct, sOk ? 'green' : 'yellow')}
+          <div class="ci-sub">Ref: 8–10 h · Target: 9–10 h for peak recovery</div>
+          ${slp.prev != null ? `<div class="ci-sub">Previous: ${slp.prev} h</div>` : ''}
+        </div>
+        ${statusBlock(st, `${slp.hours >= 9 ? 'EXCELLENT' : sOk ? 'OPTIMAL' : 'LOW'} (${slp.hours} h)`, text)}
+      </div>
+    </section>`;
+  })() : `<section class="ci-card"><div class="ci-card-head">😴 Sleep</div><p class="muted" style="padding:0 18px 16px">No sleep logged.</p></section>`;
+
+  /* ---------------- Body Mass card ---------------- */
+  const bmCard = bm ? (() => {
+    const watch = bm.delta != null && Math.abs(bm.delta) >= 1.0;
+    const st = watch ? 'watch' : 'ok';
+    const deltaStr = bm.delta != null ? `${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)} kg` : '—';
+    const pctLine = bm.diffPct != null ? `${bm.diffPct > 0 ? '+' : ''}${bm.diffPct.toFixed(1)}%` : '';
+    const text = watch
+      ? `<strong>MONITOR CUT:</strong> ${pctLine} shift vs the previous weigh-in. Keep within safe weight-cut limits; watch hydration and the evening meal.`
+      : `<strong>STABLE.</strong> ${bm.goalStatus || 'Weight holding steady'} (goal: ${esc(bm.goalLabel)}).`;
+    return `
+    <section class="ci-card">
+      <div class="ci-card-head">⚖️ Body Mass</div>
+      <div class="ci-card-body">
+        <div class="ci-left">
+          <div class="ci-big">${bm.currentKg} <span class="ci-unit">kg</span></div>
+          ${bar(60, watch ? 'yellow' : 'green')}
+          <div class="ci-sub">Previous: ${bm.prevKg != null ? bm.prevKg + ' kg' : '—'} (${deltaStr}${pctLine ? ' / ' + pctLine : ''})</div>
+          <div class="ci-sub">Goal: ${esc(bm.goalLabel)} · ${esc(bm.goalStatus || '—')}</div>
+        </div>
+        ${statusBlock(st, `${deltaStr} (${watch ? 'WATCH' : 'OK'})`, text)}
+      </div>
+    </section>`;
+  })() : `<section class="ci-card"><div class="ci-card-head">⚖️ Body Mass</div><p class="muted" style="padding:0 18px 16px">No weight logged.</p></section>`;
+
+  /* ---------------- Nutrition card ---------------- */
+  const nd = nut.today;
+  const nMet = nd.balCls === 'green';
+  const nPct = nd.target ? Math.round((nd.logged / nd.target) * 100) : 0;
+  const nSt = !nd.logged ? 'watch' : nMet ? 'ok' : 'watch';
+  const nText = !nd.logged
+    ? `<strong>NOTHING LOGGED.</strong> No meals recorded today (target ${kcal(nd.target)} kcal).`
+    : nMet
+      ? `<strong>FUEL MATCHED.</strong> Intake is in line with today's ${esc(nd.dayLabel).toLowerCase()} target.`
+      : `<strong>${nd.logged > nd.target ? 'ABOVE' : 'BELOW'} TARGET.</strong> ${esc(nd.balLabel)} — review portions against the ${esc(nd.dayLabel).toLowerCase()} target.`;
+  const nutCard = `
+    <section class="ci-card">
+      <div class="ci-card-head">🍽️ Nutrition</div>
+      <div class="ci-card-body">
+        <div class="ci-left">
+          <div class="ci-big yellow">${kcal(nd.logged)} / ${kcal(nd.target)} <span class="ci-unit">kcal</span> ${nMet ? '<span class="ci-pill">Target Met</span>' : ''}</div>
+          ${bar(nPct, nMet ? 'green' : 'yellow')}
+          <div class="ci-sub">${nd.mealNames.length ? 'Logged: ' + esc(nd.mealNames.join(', ')) : 'No meals logged yet'}</div>
+        </div>
+        ${statusBlock(nSt, `FUELING ${nMet ? 'MET' : (nd.logged ? 'OFF' : 'PENDING')} (${kcal(nd.logged)} kcal)`, nText)}
+      </div>
+    </section>`;
 
   return `
-  <section class="insight-box">
-    <div class="insight-head">
+  <section class="ci-box">
+    <div class="ci-head">
       <h2>🧠 Coach Insights</h2>
-      <button type="button" class="hist-link insight-hist" data-coachhist="all">📈 History</button>
+      <div class="ci-head-right">
+        <span class="ci-athlete">Athlete: ${esc(a.name)}${a.combatType ? ' · ' + esc(a.combatType) : ''}</span>
+        <button type="button" class="hist-link ci-hist" data-coachhist="all">📈 History</button>
+      </div>
     </div>
-    ${row('💧 Hydration', hydRow)}
-    ${row('😴 Sleep', slp
-      ? `<span class="tier ${slp.cls}">${slp.label}</span> <span class="insight-num">${slp.hours} h</span>`
-      : '<span class="muted">No sleep logged.</span>')}
-    ${row('⚖️ Body Mass', bmRow)}
-    ${row('🍽️ Nutrition', nutRow)}
+    ${banner}
+    ${hydCard}
+    ${sleepCard}
+    ${bmCard}
+    ${nutCard}
   </section>`;
 }
 
