@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=73';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=73';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=73';
+} from './store.js?v=74';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=74';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=74';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -761,10 +761,14 @@ function hydrationCard(a) {
     </div>
     <div class="hydration-bar"><div class="hydration-fill ${barCls}" style="width:${pct}%"></div></div>
     <div class="fluid-ticks">
-      <label class="fluid-tick"><input type="checkbox" id="fluid-pre" ${today.fluidPre ? 'checked' : ''}>
-        <span>Drank fluid <strong>2–3 h before</strong> training <span class="muted small">(${preTarget} · 5–10 ml/kg)</span></span></label>
-      <label class="fluid-tick"><input type="checkbox" id="fluid-during" ${today.fluidDuring ? 'checked' : ''}>
-        <span>Drank fluid <strong>during</strong> training <span class="muted small">(150–250 ml every 15–20 min)</span></span></label>
+      <label class="fluid-tick">
+        <input type="checkbox" id="fluid-pre" ${today.fluidPre ? 'checked' : ''}>
+        <span class="fluid-tick-txt">Before training <span class="fluid-amt">${preTarget}</span></span>
+      </label>
+      <label class="fluid-tick">
+        <input type="checkbox" id="fluid-during" ${today.fluidDuring ? 'checked' : ''}>
+        <span class="fluid-tick-txt">During training <span class="fluid-amt">150–250 ml</span></span>
+      </label>
     </div>
     <div class="hydration-controls">
       <label class="dl-field bottle-cap">Bottle Capacity<input type="number" id="bottle-ml" min="50" step="50" value="${bottleMl}"> <span class="muted small">ml</span></label>
