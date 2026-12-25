@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=76';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=76';
+} from './store.js?v=77';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=77';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=76';
+} from './charts.js?v=77';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=76';
+} from './psych.js?v=77';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -599,15 +599,9 @@ function dailyInsightBox(a, checkins) {
 /* ---- Daily sub-tab: body mass, sleep, hydration, nutrition ---- */
 function dailyPanel(a, checkins) {
   if (!checkins.length) return `${dailyInsightBox(a, checkins)}<section class="panel"><p class="muted">No daily data yet for this athlete.</p></section>`;
-  const calSeries = calorieWeekSeries(a);
-  // Charts live in the History modal (opened from Coach Insights). The main
-  // view shows the insight box + the log tables only.
-  return `
-    ${dailyInsightBox(a, checkins)}
-    ${aspectSection('💧 Hydration', hydrationLogTable(a))}
-    ${aspectSection('🍽️ Nutrition', calorieLogTable(calSeries))}
-    ${aspectSection('⚖️ Body Mass', bodyMassLogTable(checkins))}
-    ${aspectSection('😴 Sleep', sleepLogTable(checkins))}`;
+  // The main view shows ONLY the interpretation cards. All charts + log tables
+  // live in the History modal (opened from the Coach Insights header).
+  return dailyInsightBox(a, checkins);
 }
 
 // Weekly calorie log table (logged vs target vs balance) for the coach.
@@ -653,10 +647,10 @@ function openCoachHistory(kind, a) {
     const sleepSeries = days.map((d) => ({ label: d.label, hours: avg(d.items.filter((c) => c.sleep_type !== 'Nap'), (c) => c.sleep_hours) })).filter((d) => d.hours != null);
     title = '📈 History';
     body = `
-      <h3 class="hist-h3">💧 Hydration</h3><div class="hist-chart">${hydrationWeekChart(last7, goalMl)}</div>
-      <h3 class="hist-h3">🍽️ Nutrition</h3><div class="hist-chart">${calorieWeekChart(calSeries)}</div>
-      <h3 class="hist-h3">⚖️ Body Mass</h3><div class="hist-chart">${bodyMassWeekChart(bmSeries)}</div>
-      <h3 class="hist-h3">😴 Sleep</h3><div class="hist-chart">${sleepChart(sleepSeries)}</div>`;
+      <h3 class="hist-h3">💧 Hydration</h3><div class="hist-chart">${hydrationWeekChart(last7, goalMl)}</div>${hydrationLogTable(a)}
+      <h3 class="hist-h3">🍽️ Nutrition</h3><div class="hist-chart">${calorieWeekChart(calSeries)}</div>${calorieLogTable(calSeries)}
+      <h3 class="hist-h3">⚖️ Body Mass</h3><div class="hist-chart">${bodyMassWeekChart(bmSeries)}</div>${bodyMassLogTable(checkins)}
+      <h3 class="hist-h3">😴 Sleep</h3><div class="hist-chart">${sleepChart(sleepSeries)}</div>${sleepLogTable(checkins)}`;
   } else if (kind === 'hydration') {
     const goalMl = hydrationGoalMl(a, 0).total;
     const last7 = last7Days().map((d) => ({ label: d.label, ml: hydrationMlForDay(a.id, d.key) }));
