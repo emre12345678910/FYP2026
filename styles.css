@@ -1390,3 +1390,73 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .brand h1 { font-size: 19px; }
   .daily-title { font-size: 22px; }
 }
+
+/* =======================================================================
+   ATHLETE APP REDESIGN  — app bar, segmented tabs, log header, bottom nav
+   (matches the Eastside Dashboard mockups)
+   ===================================================================== */
+.appbar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 12px 18px; background: linear-gradient(180deg, #151c25, #10151c);
+  border-bottom: 1px solid var(--line);
+}
+.appbar-brand { display: flex; align-items: center; gap: 10px; }
+.appbar-brand .logo { font-size: 24px; }
+.appbar-brand h1 { margin: 0; font-size: 20px; font-weight: 800; }
+.appbar-brand p { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* Segmented tab control (Daily / Training / Injury) */
+.seg-tabs {
+  display: inline-flex; background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; gap: 2px;
+}
+.seg-tab {
+  background: transparent; color: var(--muted); border: none; border-radius: 9px;
+  padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.seg-tab:hover { color: var(--text); }
+.seg-tab.active { background: var(--accent); color: #fff; }
+
+.appbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.appbar-right select {
+  background: #0e141b; color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; max-width: 160px;
+}
+
+/* Per-log header: "Today · <date>" + name(kg) + History */
+.log-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.log-today { margin: 0; font-size: 24px; font-weight: 800; }
+.log-who { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.hist-btn {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 700;
+  text-decoration: none; white-space: nowrap;
+}
+.hist-btn:hover { border-color: var(--muted); }
+
+/* Fixed bottom navigation */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: #10151c; border-top: 1px solid var(--line);
+  padding: 6px 4px env(safe-area-inset-bottom, 6px);
+}
+.nav-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: transparent; border: none; color: var(--muted); cursor: pointer;
+  padding: 8px 4px; font-weight: 700;
+}
+.nav-ico { font-size: 22px; line-height: 1; }
+.nav-lbl { font-size: 12px; }
+.nav-btn.active { color: var(--accent); }
+/* keep content clear of the fixed bottom nav */
+main { padding-bottom: 84px; }
+
+@media (max-width: 760px) {
+  .appbar { gap: 10px; padding: 12px 14px; }
+  .seg-tabs { width: 100%; order: 3; }
+  .seg-tab { flex: 1 1 auto; text-align: center; padding: 11px 6px; }
+  .appbar-right { width: 100%; order: 2; margin-left: 0; }
+  .appbar-right select { flex: 1 1 auto; max-width: none; }
+  .log-today { font-size: 22px; }
+}
