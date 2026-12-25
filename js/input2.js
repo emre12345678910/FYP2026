@@ -17,18 +17,19 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=77';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=77';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=77';
+} from './store.js?v=78';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=78';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=78';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
 // nutri = transient UI state for the Nutrition card (not persisted):
 //   show (food log + estimator visible), portion multiplier, selected HPB food.
 let state = {
-  section: 'physio', physioSub: 'daily', selectedAthlete: null,
+  // Flat athlete views: 'daily' | 'training' | 'injury' | 'mental'.
+  view: 'daily', selectedAthlete: null,
   nutri: { show: true, portion: 1, selectedFood: 0, search: '', grams: null },
-  // Pain picker (Training log): which body view is shown + the picked region.
+  // Pain picker (Injury log): which body view is shown + the picked region.
   pain: { view: 'front', region: null },
 };
 
@@ -156,63 +157,76 @@ function render() {
   const opts = athletes.map((x) =>
     `<option value="${x.id}" ${x.id === state.selectedAthlete ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 
+  const LOGNAME = { daily: 'Daily Log', training: 'Training Log', injury: 'Injury Log', mental: 'Mental Log' };
+  const TAB = (v, label) => `<button class="seg-tab ${state.view === v ? 'active' : ''}" data-view="${v}">${label}${state.view === v ? ' [Active]' : ''}</button>`;
+  const NAV = (v, icon, label) => `<button class="nav-btn ${state.view === v ? 'active' : ''}" data-view="${v}" title="${label}"><span class="nav-ico">${icon}</span><span class="nav-lbl">${label}</span></button>`;
+
   root.innerHTML = `
-    <header class="topbar">
-      <div class="brand">
+    <header class="appbar">
+      <div class="appbar-brand">
         <span class="logo">🥊</span>
         <div>
-          <h1>Eastside FC</h1>
-          <p>Athlete Input</p>
+          <h1>Eastside Dashboard</h1>
+          <p>Athlete Portal · ${esc(LOGNAME[state.view] || 'Daily Log')}</p>
         </div>
       </div>
-      <nav class="tabs">
-        <button class="tab ${state.section === 'physio' ? 'active' : ''}" data-section="physio">🫀 Physiological</button>
-        <button class="tab ${state.section === 'mental' ? 'active' : ''}" data-section="mental">🧠 Mental log</button>
+      <nav class="seg-tabs">
+        ${TAB('daily', 'Daily Log')}
+        ${TAB('training', 'Training Log')}
+        ${TAB('injury', 'Injury Log')}
       </nav>
-      <div class="athlete-picker-top">
+      <div class="appbar-right">
         <select id="athlete-select" title="Select athlete">${opts || '<option>No athletes</option>'}</select>
         <button class="ghost" id="add-athlete" title="Add a new athlete">+ New</button>
         ${profileChip(a)}
-      </div>
-      <div class="tz">${syncBadge()}</div>
-      <div class="data-actions">
-        <a class="ghost" href="dashboard.html" title="Open the coach dashboard">📊 Dashboard →</a>
+        <a class="ghost" href="dashboard.html" title="Open the coach dashboard">📊 Dashboard</a>
       </div>
     </header>
     <main>${!a ? '<section class="panel"><p class="muted">Add an athlete to start logging.</p></section>'
-      : state.section === 'mental' ? mentalLog(a)
-      : physioSection(a)}</main>
+      : state.view === 'mental' ? mentalLog(a)
+      : state.view === 'training' ? trainingLog(a)
+      : state.view === 'injury' ? injuryLog(a)
+      : dailyLog(a)}</main>
+    <nav class="bottom-nav">
+      ${NAV('daily', '📅', 'Daily')}
+      ${NAV('training', '🔥', 'Training')}
+      ${NAV('injury', '🤕', 'Injury')}
+      ${NAV('mental', '🧠', 'Mental')}
+    </nav>
   `;
 
   bindShell();
   if (!a) return;
-  if (state.section === 'mental') { bindMental(a); return; }
-  // Physiological section
-  if (state.physioSub === 'daily') bindDaily(a);
-  else if (state.physioSub === 'injury') bindInjury(a);
-  else bindTraining(a);
+  if (state.view === 'mental') { bindMental(a); return; }
+  if (state.view === 'training') { bindTraining(a); return; }
+  if (state.view === 'injury') { bindInjury(a); return; }
+  bindDaily(a);
 }
 
-// Physiological section = a Daily / Training sub-tab bar + the chosen log.
-function physioSection(a) {
-  const subBar = `
-    <div class="subtabs">
-      <button class="subtab ${state.physioSub === 'daily' ? 'active' : ''}" data-sub="daily">📅 Daily log</button>
-      <button class="subtab ${state.physioSub === 'training' ? 'active' : ''}" data-sub="training">🔥 Training log</button>
-      <button class="subtab ${state.physioSub === 'injury' ? 'active' : ''}" data-sub="injury">🤕 Injury</button>
+// The "Today · <date>" / "<name> (<kg>)" sub-header + a History button, shown
+// at the top of each log (matches the athlete redesign mockups).
+function logHeader(a, historyKind) {
+  const today = sgtDay(new Date().toISOString()); // 'YYYY-MM-DD' in SGT
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const d = new Date(today + 'T00:00:00Z');
+  const dateStr = `${DOW[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  const mass = lastBodyMass(a.id);
+  const kg = mass != null ? `${mass} kg` : (a.currentWeight != null ? `${a.currentWeight} kg` : '');
+  return `
+    <div class="log-header">
+      <div>
+        <h2 class="log-today">Today · ${esc(dateStr)}</h2>
+        <p class="log-who">${esc(a.name)}${kg ? ` (${esc(kg)})` : ''}</p>
+      </div>
+      ${historyKind ? `<a href="#" class="hist-btn" data-history="${historyKind}">History 📈</a>` : ''}
     </div>`;
-  const view = state.physioSub === 'training' ? trainingLog(a)
-    : state.physioSub === 'injury' ? injuryLog(a)
-    : dailyLog(a);
-  return subBar + view;
 }
 
 function bindShell() {
-  root.querySelectorAll('.tab').forEach((b) =>
-    b.addEventListener('click', () => { state.section = b.dataset.section; render(); }));
-
-  root.querySelectorAll('[data-sub]').forEach((b) =>
-    b.addEventListener('click', () => { state.physioSub = b.dataset.sub; render(); }));
+  // Top segmented tabs + bottom nav both switch the active view.
+  root.querySelectorAll('[data-view]').forEach((b) =>
+    b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
 
   const sel = root.querySelector('#athlete-select');
   if (sel) sel.addEventListener('change', () => { state.selectedAthlete = sel.value; render(); });
@@ -250,12 +264,7 @@ function dailyLog(a) {
   const massSlideMax = Math.min(150, Math.round((massCenter + 3) * 2) / 2);
   return `
   <div class="daily-log">
-    <div class="daily-log-head">
-      <div>
-        <h1 class="daily-title">Daily log</h1>
-      </div>
-      <button class="save-log-btn primary" type="submit" form="daily-form">Save Log</button>
-    </div>
+    ${logHeader(a, 'bodymass')}
 
     <form id="daily-form" class="dl-grid">
 
@@ -316,12 +325,7 @@ function dailyLog(a) {
 function trainingLog(a) {
   return `
   <div class="daily-log">
-    <div class="daily-log-head">
-      <div>
-        <h1 class="daily-title">Training log</h1>
-      </div>
-      <button class="save-log-btn primary" type="submit" form="training-form">Save Log</button>
-    </div>
+    ${logHeader(a, 'training')}
 
     <form id="training-form" class="dl-grid">
       <section class="dl-card dl-wide">
@@ -357,10 +361,7 @@ function trainingLog(a) {
 function injuryLog(a) {
   return `
   <div class="daily-log">
-    <div class="daily-log-head">
-      <div><h1 class="daily-title">Injury</h1></div>
-      <button class="save-log-btn primary" type="submit" form="injury-form">Save Log</button>
-    </div>
+    ${logHeader(a, 'pain')}
     <form id="injury-form" class="dl-grid">
       <section class="dl-card dl-wide">
         ${painInjurySection()}
