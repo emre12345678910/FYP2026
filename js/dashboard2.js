@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=78';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=78';
+} from './store.js?v=79';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=79';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=78';
+} from './charts.js?v=79';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=78';
+} from './psych.js?v=79';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
