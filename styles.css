@@ -845,6 +845,10 @@ a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
 .ci-sub { font-size: 14px; color: var(--muted); font-weight: 600; }
 .ci-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .ci-tag { font-size: 13px; font-weight: 700; color: var(--green); background: rgba(61,220,132,.1); border: 1px solid #2f6b46; border-radius: 999px; padding: 4px 12px; }
+.ci-tag.bad { color: var(--red); background: rgba(255,92,92,.1); border-color: #7a3030; }
+.ci-train-status { font-size: 14px; font-weight: 800; margin-top: 4px; }
+.ci-train-status.ok { color: var(--green); }
+.ci-train-status.bad { color: var(--red); }
 
 .ci-right { display: flex; flex-direction: column; gap: 8px; }
 .ci-status { font-size: 20px; font-weight: 800; }

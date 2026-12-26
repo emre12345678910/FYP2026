@@ -12,17 +12,17 @@ import {
   BODY_REGIONS, bodyRegion, regionLabel, isHeadRegion,
   massGoalStatus, getMassGoal, MASS_GOALS,
   getOverride, exportData, importData, pullState, startSync, isShared, resolveBackend, activeBackend,
-} from './store.js?v=79';
-import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=79';
+} from './store.js?v=80';
+import { evaluateAthlete, readinessTier, evaluateReadinessStatus, tierMeta } from './alerts.js?v=80';
 import {
   srpeChart, sleepChart, hydrationWeekChart, bodyMassWeekChart,
   calorieWeekChart, bodyMap, regionPainChart,
   restqProfileChart, restqBalanceChart, pomsProfileChart, pomsTmdChart,
   tsciChart, smsProfileChart, smsRaiChart, weeklyTrendChart,
-} from './charts.js?v=79';
+} from './charts.js?v=80';
 import {
   QUESTIONNAIRES, scoreRestq, scorePoms, scoreTsci, scoreSms,
-} from './psych.js?v=79';
+} from './psych.js?v=80';
 
 const root = document.getElementById('app');
 // tab: 'physio' | 'psych' ; physioSub: 'daily' | 'training' | 'pain'
@@ -391,10 +391,11 @@ function calorieBand(logged, target) {
   if (!logged) return { label: 'Nothing logged', cls: 'muted' };
   const diff = logged - target;
   const pct = Math.round((logged / target) * 100);
+  // Within ±100 kcal of the goal counts as essentially on target → "Slight off target".
+  if (Math.abs(diff) <= 100) return { label: `Slight off target (${pct}%)`, cls: 'green' };
   if (diff <= -600) return { label: `Aggressive deficit (${pct}%)`, cls: 'red' };
   if (diff <= -250) return { label: `Normal deficit (${pct}%)`, cls: 'yellow' };
-  if (diff < -50) return { label: `Approaching goal (${pct}%)`, cls: 'yellow' };
-  if (diff <= 100) return { label: `On goal (${pct}%)`, cls: 'green' };
+  if (diff < -100) return { label: `Approaching goal (${pct}%)`, cls: 'yellow' };
   if (diff < 500) return { label: `Over goal (${pct}%)`, cls: 'yellow' };
   return { label: `Large surplus (${pct}%)`, cls: 'red' };
 }
@@ -501,9 +502,11 @@ function dailyInsightBox(a, checkins) {
           ${bar(hPct, hMet ? 'green' : 'blue')}
           <div class="ci-sub">Today: ${hydRec.taps} bottle${hydRec.taps === 1 ? '' : 's'} logged · ${hMet ? 'Goal reached' : 'Below goal'}</div>
           <div class="ci-tags">
-            <span class="ci-tag">Pre-session: ${hydRec.fluidPre ? '✓ ' + preTarget : '✗'}</span>
-            <span class="ci-tag">During-session: ${hydRec.fluidDuring ? '✓ 150–250 ml' : '✗'}</span>
+            <span class="ci-tag ${hydRec.fluidPre ? '' : 'bad'}">Fluid pre-session: ${hydRec.fluidPre ? '✓ ' + preTarget : '✗'}</span>
+            <span class="ci-tag ${hydRec.fluidDuring ? '' : 'bad'}">Fluid during-session: ${hydRec.fluidDuring ? '✓ 150–250 ml' : '✗'}</span>
           </div>
+          <div class="ci-train-status ${hydRec.fluidPre && hydRec.fluidDuring ? 'ok' : 'bad'}">${hydRec.fluidPre && hydRec.fluidDuring ? '✓ Hydrated for training' : '✗ Not hydrated for training'}</div>
+          <div class="ci-sub">Yesterday (${esc(hyd.yLabel)}): ${esc(hyd.yesterday)}</div>
         </div>
         ${statusBlock(hSt, `TARGET ${hMet ? 'MET' : 'MISSED'} (${hPct}%)`, hText)}
       </div>
@@ -574,6 +577,15 @@ function dailyInsightBox(a, checkins) {
           <div class="ci-big yellow">${kcal(nd.logged)} / ${kcal(nd.target)} <span class="ci-unit">kcal</span> ${nMet ? '<span class="ci-pill">Target Met</span>' : ''}</div>
           ${bar(nPct, nMet ? 'green' : 'yellow')}
           <div class="ci-sub">${nd.mealNames.length ? 'Logged: ' + esc(nd.mealNames.join(', ')) : 'No meals logged yet'}</div>
+          ${(() => {
+            const ny = nut.yesterday;
+            if (!ny.logged) return `<div class="ci-sub">Yesterday (${esc(nut.yLabel)}): no meals logged</div>`;
+            const under = ny.target && (ny.logged - ny.target) < -100; // meaningfully below goal
+            const fuelLabel = under ? 'Under-fuelling' : 'Fuelled adequately';
+            const fuelCls = under ? 'bad' : 'ok';
+            return `<div class="ci-sub">Yesterday (${esc(nut.yLabel)}): ${kcal(ny.logged)} / ${kcal(ny.target)} kcal · ${esc(ny.balLabel)}</div>
+            <div class="ci-train-status ${fuelCls}">${under ? '✗ ' : '✓ '}${fuelLabel}</div>`;
+          })()}
         </div>
         ${statusBlock(nSt, `FUELING ${nMet ? 'MET' : (nd.logged ? 'OFF' : 'PENDING')} (${kcal(nd.logged)} kcal)`, nText)}
       </div>
