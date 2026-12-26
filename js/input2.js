@@ -17,9 +17,9 @@ import {
   calorieTargetInfo, calorieWeekSeries,
   INTENSITY_LEVELS, PAIN_SYMPTOMS,
   BODY_REGIONS, PAIN_SIDES, INJURY_WHEN, INJURY_STATUS, bodyRegion, regionLabel,
-} from './store.js?v=78';
-import { QUESTIONNAIRES, itemId } from './psych.js?v=78';
-import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=78';
+} from './store.js?v=79';
+import { QUESTIONNAIRES, itemId } from './psych.js?v=79';
+import { hydrationWeekChart, bodyMassWeekChart, sleepChart, calorieWeekChart, bodyMap, regionPainChart } from './charts.js?v=79';
 
 const root = document.getElementById('app');
 // section = top-level ('physio' | 'mental'); physioSub = 'daily' | 'training'
@@ -158,7 +158,6 @@ function render() {
     `<option value="${x.id}" ${x.id === state.selectedAthlete ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 
   const LOGNAME = { daily: 'Daily Log', training: 'Training Log', injury: 'Injury Log', mental: 'Mental Log' };
-  const TAB = (v, label) => `<button class="seg-tab ${state.view === v ? 'active' : ''}" data-view="${v}">${label}${state.view === v ? ' [Active]' : ''}</button>`;
   const NAV = (v, icon, label) => `<button class="nav-btn ${state.view === v ? 'active' : ''}" data-view="${v}" title="${label}"><span class="nav-ico">${icon}</span><span class="nav-lbl">${label}</span></button>`;
 
   root.innerHTML = `
@@ -170,11 +169,6 @@ function render() {
           <p>Athlete Portal · ${esc(LOGNAME[state.view] || 'Daily Log')}</p>
         </div>
       </div>
-      <nav class="seg-tabs">
-        ${TAB('daily', 'Daily Log')}
-        ${TAB('training', 'Training Log')}
-        ${TAB('injury', 'Injury Log')}
-      </nav>
       <div class="appbar-right">
         <select id="athlete-select" title="Select athlete">${opts || '<option>No athletes</option>'}</select>
         <button class="ghost" id="add-athlete" title="Add a new athlete">+ New</button>
